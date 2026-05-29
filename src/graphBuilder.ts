@@ -9,7 +9,8 @@ export type ViewLevel =
   | 'DATASET_LEVEL' 
   | 'COLUMN_LINEAGE' 
   | 'EXPANDED_TRANSFORMATION'
-  | 'GLOBAL_LINEAGE';
+  | 'GLOBAL_LINEAGE'
+  | 'HIERARCHICAL_LINEAGE';
 
 export interface ViewState {
   level: ViewLevel;
@@ -39,7 +40,7 @@ export function getTransformationOutputColumnIds(t: any): string[] {
   return [];
 }
 
-export function buildGraph(viewState: ViewState, graphData: any, onNodeClick: (data: any) => void, searchTypeFilters?: string[]) {
+export function buildGraph(viewState: ViewState, graphData: any, onNodeClick: (data: any) => void, searchTypeFilters?: string[], collapsedNodeIds: string[] = []) {
   const nodes: Node[] = [];
   const edges: Edge[] = [];
 
@@ -68,7 +69,151 @@ export function buildGraph(viewState: ViewState, graphData: any, onNodeClick: (d
     return undefined;
   };
 
+  const isHierarchicalAncestorCollapsed = (id: string, type: string, item: any): boolean => {
+    if (!item) return false;
+    
+    if (type === 'dataset') {
+      const producingProcess = Object.values(graphData.processes || {}).find((p: any) =>
+        p.output_dataset_ids?.includes(id)
+      );
+      if (producingProcess) {
+        const pId = (producingProcess as any).id;
+        if (collapsedNodeIds.includes(pId)) return true;
+        return isHierarchicalAncestorCollapsed(pId, 'process', producingProcess);
+      }
+
+      const consumingProcess = Object.values(graphData.processes || {}).find((p: any) =>
+        p.input_dataset_ids?.includes(id)
+      );
+      if (consumingProcess) {
+        const pId = (consumingProcess as any).id;
+        if (collapsedNodeIds.includes(pId)) return true;
+        return isHierarchicalAncestorCollapsed(pId, 'process', consumingProcess);
+      }
+
+      if (viewState.level === 'HIERARCHICAL_LINEAGE') {
+        return true;
+      }
+    }
+
+    if (type === 'column' && item.dataset_id) {
+      if (collapsedNodeIds.includes(item.dataset_id)) return true;
+      const parentDs = graphData.datasets[item.dataset_id];
+      if (parentDs && isHierarchicalAncestorCollapsed(item.dataset_id, 'dataset', parentDs)) return true;
+    }
+    
+    if (type === 'transformation' && item.process_id) {
+      if (collapsedNodeIds.includes(item.process_id)) return true;
+      const parentProc = graphData.processes[item.process_id];
+      if (parentProc && isHierarchicalAncestorCollapsed(item.process_id, 'process', parentProc)) return true;
+    }
+    
+    if (type === 'process' && item.execution_unit_id) {
+      if (collapsedNodeIds.includes(item.execution_unit_id)) return true;
+      const parentEu = graphData.execution_units[item.execution_unit_id];
+      if (parentEu && isHierarchicalAncestorCollapsed(item.execution_unit_id, 'execution_unit', parentEu)) return true;
+    }
+    
+    if (type === 'execution_unit' && item.workflow_id) {
+      if (collapsedNodeIds.includes(item.workflow_id)) return true;
+      const parentWf = graphData.workflows[item.workflow_id];
+      if (parentWf && isHierarchicalAncestorCollapsed(item.workflow_id, 'workflow', parentWf)) return true;
+    }
+    
+    if (type === 'workflow' && item.orchestrator_id) {
+      if (collapsedNodeIds.includes(item.orchestrator_id)) return true;
+    }
+    
+    return false;
+  };
+
+  const getVisibleNodeId = (id: string): string => {
+    if (nodes.some(n => n.id === id)) {
+      return id;
+    }
+    
+    let currentType = '';
+    let currentItem = null;
+    
+    if (graphData.columns && graphData.columns[id]) {
+      currentItem = graphData.columns[id];
+      currentType = 'column';
+    } else if (graphData.transformations && graphData.transformations[id]) {
+      currentItem = graphData.transformations[id];
+      currentType = 'transformation';
+    } else if (graphData.processes && graphData.processes[id]) {
+      currentItem = graphData.processes[id];
+      currentType = 'process';
+    } else if (graphData.execution_units && graphData.execution_units[id]) {
+      currentItem = graphData.execution_units[id];
+      currentType = 'execution_unit';
+    } else if (graphData.workflows && graphData.workflows[id]) {
+      currentItem = graphData.workflows[id];
+      currentType = 'workflow';
+    } else if (graphData.datasets && graphData.datasets[id]) {
+      currentItem = graphData.datasets[id];
+      currentType = 'dataset';
+    } else if (graphData.orchestrators && graphData.orchestrators[id]) {
+      currentItem = graphData.orchestrators[id];
+      currentType = 'orchestrator';
+    }
+    
+    if (!currentItem) return id;
+    
+    let parentId = '';
+    if (currentType === 'column') {
+      parentId = currentItem.dataset_id;
+    } else if (currentType === 'transformation') {
+      parentId = currentItem.process_id;
+    } else if (currentType === 'process') {
+      parentId = currentItem.execution_unit_id;
+    } else if (currentType === 'execution_unit') {
+      parentId = currentItem.workflow_id;
+    } else if (currentType === 'workflow') {
+      parentId = currentItem.orchestrator_id;
+    }
+    
+    if (parentId) {
+      return getVisibleNodeId(parentId);
+    }
+    
+    return id;
+  };
+
   const addNode = (id: string, type: string, item: any, subtitle?: string, faded = false) => {
+    if (isHierarchicalAncestorCollapsed(id, type, item)) {
+      return;
+    }
+
+    const isCollapsedNow = collapsedNodeIds.includes(id);
+
+    let hasChildren = false;
+    let childCount = 0;
+    
+    if (type === 'dataset' && graphData.columns) {
+      const cols = Object.values(graphData.columns).filter((c: any) => c.dataset_id === id);
+      hasChildren = cols.length > 0;
+      childCount = cols.length;
+    } else if (type === 'process') {
+      const outputDatasets = Object.values(graphData.datasets || {}).filter((ds: any) =>
+        item.output_dataset_ids?.includes(ds.id)
+      );
+      hasChildren = outputDatasets.length > 0;
+      childCount = outputDatasets.length;
+    } else if (type === 'execution_unit' && graphData.processes) {
+      const procs = Object.values(graphData.processes).filter((p: any) => p.execution_unit_id === id);
+      hasChildren = procs.length > 0;
+      childCount = procs.length;
+    } else if (type === 'workflow' && graphData.execution_units) {
+      const eus = Object.values(graphData.execution_units).filter((u: any) => u.workflow_id === id);
+      hasChildren = eus.length > 0;
+      childCount = eus.length;
+    } else if (type === 'orchestrator' && graphData.workflows) {
+      const wfs = Object.values(graphData.workflows).filter((w: any) => w.orchestrator_id === id);
+      hasChildren = wfs.length > 0;
+      childCount = wfs.length;
+    }
+
     nodes.push({
       id,
       type: 'custom',
@@ -81,14 +226,26 @@ export function buildGraph(viewState: ViewState, graphData: any, onNodeClick: (d
         onClick: onNodeClick, 
         faded, 
         raw: item,
-        parentContext: getParentContext(type, item)
+        parentContext: getParentContext(type, item),
+        isCollapsed: isCollapsedNow,
+        hasChildren,
+        childCount
       },
     });
   };
 
   const addEdge = (source: string, target: string, label: string, animated = false) => {
+    const resolvedSource = getVisibleNodeId(source);
+    const resolvedTarget = getVisibleNodeId(target);
+
+    if (resolvedSource === resolvedTarget) return;
+
+    const sourceExists = nodes.some(n => n.id === resolvedSource);
+    const targetExists = nodes.some(n => n.id === resolvedTarget);
+    if (!sourceExists || !targetExists) return;
+
     // Prevent duplicate edges in the same direction between the same two nodes
-    const existing = edges.find(e => e.source === source && e.target === target);
+    const existing = edges.find(e => e.source === resolvedSource && e.target === resolvedTarget);
     if (existing) {
       if (existing.label === 'USED_IN' && label === 'INPUT') {
         existing.label = 'INPUT';
@@ -104,9 +261,9 @@ export function buildGraph(viewState: ViewState, graphData: any, onNodeClick: (d
     }
 
     edges.push({
-      id: `${label}-${source}-${target}`,
-      source,
-      target,
+      id: `${label}-${resolvedSource}-${resolvedTarget}`,
+      source: resolvedSource,
+      target: resolvedTarget,
       type: 'default',
       animated,
       style: { strokeWidth: 2, stroke: '#94a3b8' },
@@ -417,7 +574,7 @@ export function buildGraph(viewState: ViewState, graphData: any, onNodeClick: (d
       });
     });
   }
-  else if (viewState.level === 'GLOBAL_LINEAGE') {
+  else if (viewState.level === 'GLOBAL_LINEAGE' || viewState.level === 'HIERARCHICAL_LINEAGE') {
     // Add all orchestrators, workflows, execution units, datasets, processes, columns, and transformations
     Object.values(graphData.orchestrators || {}).forEach((o: any) => addNode(o.id, 'orchestrator', o, o.scheduler));
     Object.values(graphData.workflows || {}).forEach((w: any) => addNode(w.id, 'workflow', w, w.trigger));

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Handle, Position } from '@xyflow/react';
-import { Network, Activity, Settings, Database, Columns, GitMerge, FileText, Pin } from 'lucide-react';
+import { Network, Activity, Settings, Database, Columns, GitMerge, FileText, Pin, ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '../utils';
 import { motion } from 'motion/react';
 
@@ -48,12 +48,9 @@ export const CustomNode = ({ data, targetPosition = Position.Left, sourcePositio
   const isPinned = data.isPinned || false;
 
   return (
-    <motion.div 
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.3 }}
+    <div 
       className={cn(
-        "px-4 py-3 rounded-lg shadow-xs w-[280px] transition-all duration-300 cursor-pointer relative group border",
+        "px-4 py-3 rounded-lg shadow-xs w-[280px] transition-[border-color,background-color,box-shadow,ring] duration-300 cursor-pointer relative group border",
         data.selected ? "ring-2 ring-slate-400 ring-offset-2" : "",
         data.hiddenBySearch ? "opacity-20 grayscale scale-95 pointer-events-none" : data.faded ? "opacity-40" : interactionClasses,
         colors
@@ -108,6 +105,36 @@ export const CustomNode = ({ data, targetPosition = Position.Left, sourcePositio
         </div>
       </div>
       <Handle type="source" position={sourcePosition} className="w-2.5 h-2.5 !bg-slate-400" />
-    </motion.div>
+      
+      {data.hasChildren && (
+        <div className="absolute -bottom-3 left-0 right-0 flex justify-center select-none z-30" onClick={(e) => e.stopPropagation()}>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              data.onToggleCollapse?.(data.id);
+            }}
+            className={cn(
+              "px-2.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider shadow-md border hover:scale-105 active:scale-95 transition-all flex items-center space-x-1 cursor-pointer select-none",
+              data.isCollapsed
+                ? "bg-amber-500 border-amber-600 text-white hover:bg-amber-600"
+                : "bg-white border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50"
+            )}
+            title={data.isCollapsed ? "Expand details in lineage hierarchy" : "Collapse details in lineage hierarchy"}
+          >
+            {data.isCollapsed ? (
+              <>
+                <ChevronRight size={10} className="stroke-[3]" />
+                <span>Expand ({data.childCount})</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown size={10} className="stroke-[3]" />
+                <span>Collapse</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
+    </div>
   );
 };

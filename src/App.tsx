@@ -19,7 +19,7 @@ import {
 import { Undo2, Redo2, GitBranch, Upload, Search, Rows3, Columns3, X, Maximize2, ChevronRight, Wrench, Trash2, Plus, ChevronUp, ChevronDown, Download, CheckSquare, FileText, Compass, Eye, EyeOff, Sliders, MapPin, Command, Flame, Terminal, ArrowRight, ArrowLeft } from 'lucide-react';
 import { CustomNode } from './components/CustomNode';
 import { TreeExplorer } from './components/TreeExplorer';
-import { getLayoutedElements } from './utils';
+import { getLayoutedElements, cn } from './utils';
 import { buildGraph, ViewState, ViewLevel, getTransformationInputColumnIds, getTransformationOutputColumnIds } from './graphBuilder';
 import initialDataJson from './data.json';
 
@@ -94,6 +94,41 @@ function FlowApp() {
       prev.includes(nodeId) ? prev.filter(id => id !== nodeId) : [...prev, nodeId]
     );
   }, []);
+
+  // Hierarchical node collapse/expand state
+  const [collapsedNodeIds, setCollapsedNodeIds] = useState<string[]>([]);
+  const collapsedNodeIdsRef = React.useRef<string[]>(collapsedNodeIds);
+  useEffect(() => {
+    collapsedNodeIdsRef.current = collapsedNodeIds;
+  }, [collapsedNodeIds]);
+
+  const handleToggleCollapse = useCallback((nodeId: string) => {
+    nodeIdToCenterAfterLayout.current = { id: nodeId };
+    setCollapsedNodeIds(prev => 
+      prev.includes(nodeId) ? prev.filter(id => id !== nodeId) : [...prev, nodeId]
+    );
+  }, []);
+
+  const getAllCollapsibleIds = useCallback(() => {
+    if (!graphData) return [];
+    const ids: string[] = [];
+    if (graphData.orchestrators) {
+      Object.keys(graphData.orchestrators).forEach(id => ids.push(id));
+    }
+    if (graphData.workflows) {
+      Object.keys(graphData.workflows).forEach(id => ids.push(id));
+    }
+    if (graphData.execution_units) {
+      Object.keys(graphData.execution_units).forEach(id => ids.push(id));
+    }
+    if (graphData.processes) {
+      Object.keys(graphData.processes).forEach(id => ids.push(id));
+    }
+    if (graphData.datasets) {
+      Object.keys(graphData.datasets).forEach(id => ids.push(id));
+    }
+    return ids;
+  }, [graphData]);
 
   // Keyboard shortcut to open Cmd+K Command Palette
   useEffect(() => {
@@ -245,6 +280,11 @@ function FlowApp() {
         name: 'Entire System Lineage',
         view: { level: 'GLOBAL_LINEAGE' }
       });
+    } else if (currentView.level === 'HIERARCHICAL_LINEAGE') {
+      list.push({
+        name: 'Interactive Hierarchy',
+        view: { level: 'HIERARCHICAL_LINEAGE' }
+      });
     }
 
     return list;
@@ -256,7 +296,7 @@ function FlowApp() {
   const updateGraph = useCallback((viewState: ViewState, currentGraphData: any, direction: 'LR' | 'TB') => {
     if (!currentGraphData || !currentGraphData.orchestrators) return;
     const clickHandler = (data: any) => handleNodeClickRef.current?.(data);
-    const { nodes: initialNodes, edges: initialEdges } = buildGraph(viewState, currentGraphData, clickHandler, searchTypeFilters);
+    const { nodes: initialNodes, edges: initialEdges } = buildGraph(viewState, currentGraphData, clickHandler, searchTypeFilters, collapsedNodeIds);
     
     // Process edges to have correct arrow configurations
     const styledEdges = initialEdges.map(e => {
@@ -317,7 +357,7 @@ function FlowApp() {
       };
     });
 
-    // Map pin settings to each node
+    // Map pin settings and collapse settings to each node
     const mappedNodes = initialNodes.map(n => {
       if (n.type === 'custom') {
         return {
@@ -326,6 +366,7 @@ function FlowApp() {
             ...n.data,
             isPinned: pinnedAnchorIdsRef.current.includes(n.id),
             onTogglePin: (id: string) => handleTogglePin(id),
+            onToggleCollapse: (id: string) => handleToggleCollapse(id),
           }
         };
       }
@@ -350,7 +391,7 @@ function FlowApp() {
         fitView({ nodes: layoutedNodes, padding: 0.2, duration: 800, maxZoom: 1 });
       });
     }, 50);
-  }, [setNodes, setEdges, fitView, setCenter, handleTogglePin, searchTypeFilters]);
+  }, [setNodes, setEdges, fitView, setCenter, handleTogglePin, searchTypeFilters, collapsedNodeIds, handleToggleCollapse]);
 
   // Dynamically realign only currently visible nodes and edges inside the viewport
   const realignLayout = useCallback(() => {
@@ -405,12 +446,12 @@ function FlowApp() {
         fitView({ nodes: layoutedNodes, padding: 0.2, duration: 800, maxZoom: 1 });
       });
     }, 100);
-  }, [getNodes, getEdges, layoutDirection, setNodes, fitView, setCenter]);
+  }, [getNodes, getEdges, layoutDirection, setNodes, fitView, setCenter, searchTypeFilters, collapsedNodeIds, handleTogglePin, handleToggleCollapse]);
 
   // Initial graph load and subsequent view/filter changes
   React.useEffect(() => {
     updateGraph(currentView, graphData, layoutDirection);
-  }, [currentView, graphData, layoutDirection, searchTypeFilters, updateGraph]);
+  }, [currentView, graphData, layoutDirection, searchTypeFilters, collapsedNodeIds, updateGraph]);
 
   // Clear search query on view level changes only
   React.useEffect(() => {
@@ -718,6 +759,23 @@ function FlowApp() {
     if (['workflow', 'execution_unit', 'process', 'dataset', 'column'].includes(type)) return true;
     if (type === 'transformation' && raw?.process_id) return true;
     return false;
+  };
+
+  const getSelectedNodeChildrenCount = () => {
+    if (!selectedNodeData || !graphData) return 0;
+    const { id, type } = selectedNodeData;
+    if (type === 'dataset' && graphData.datasets && graphData.columns) {
+      return Object.values(graphData.columns).filter((c: any) => c.dataset_id === id).length;
+    } else if (type === 'process' && graphData.processes && graphData.transformations) {
+      return Object.values(graphData.transformations).filter((t: any) => t.process_id === id).length;
+    } else if (type === 'execution_unit' && graphData.execution_units && graphData.processes) {
+      return Object.values(graphData.processes).filter((p: any) => p.execution_unit_id === id).length;
+    } else if (type === 'workflow' && graphData.workflows && graphData.execution_units) {
+      return Object.values(graphData.execution_units).filter((u: any) => u.workflow_id === id).length;
+    } else if (type === 'orchestrator' && graphData.orchestrators && graphData.workflows) {
+      return Object.values(graphData.workflows).filter((w: any) => w.orchestrator_id === id).length;
+    }
+    return 0;
   };
 
   const handleDrillDown = (data: any) => {
@@ -1728,6 +1786,45 @@ function FlowApp() {
                 </div>
               </div>
 
+              {/* Hierarchical Expand/Collapse Option */}
+              {(() => {
+                const childCount = getSelectedNodeChildrenCount();
+                if (childCount === 0) return null;
+                const isCollapsed = collapsedNodeIds.includes(selectedNodeData.id);
+                return (
+                  <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex flex-col space-y-3 animate-fade-in shadow-3xs">
+                    <div className="text-[10.5px] text-slate-500 font-extrabold uppercase tracking-wider flex items-center select-none border-b border-slate-200/50 pb-2">
+                      <ChevronDown size={13} className="mr-1.5 text-amber-500" />
+                      Lineage Hierarchy Options
+                    </div>
+                    <div className="text-xs text-slate-600 leading-relaxed">
+                      This node contains <span className="font-bold text-slate-800">{childCount}</span> child element{childCount === 1 ? '' : 's'} in its workflow, system, or dataset sub-hierarchy details.
+                    </div>
+                    <button
+                      onClick={() => handleToggleCollapse(selectedNodeData.id)}
+                      className={cn(
+                        "w-full flex items-center justify-center space-x-2 py-2 px-3 text-xs font-bold rounded-lg shadow-2xs transition-all cursor-pointer border",
+                        isCollapsed
+                          ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-600 hover:shadow-3xs"
+                          : "bg-white hover:bg-slate-50 text-slate-700 border-slate-200 hover:shadow-3xs"
+                      )}
+                    >
+                      {isCollapsed ? (
+                        <>
+                          <ChevronRight size={14} />
+                          <span>Expand Sub-Hierarchy ({childCount})</span>
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown size={14} />
+                          <span>Collapse Sub-Hierarchy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                );
+              })()}
+
               {/* Drill-down action panel */}
               {canDrillDown(selectedNodeData.type, selectedNodeData.raw) && (
                 <div className="p-4 bg-gradient-to-b from-indigo-50/30 to-indigo-50/10 rounded-xl border border-indigo-150/40 flex flex-col space-y-3.5 animate-zoom-in shadow-3xs">
@@ -2022,7 +2119,77 @@ function FlowApp() {
               {/* Scrollable Settings Grid */}
               <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-thin">
                 
-
+                {/* 1. Lineage Presentation Perspective */}
+                <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
+                  <span className="text-xs font-bold text-slate-700 block">Workspace Perspective Mode</span>
+                  <div className="flex bg-slate-200 p-0.5 rounded-lg border border-slate-250/20">
+                    <button
+                      onClick={() => {
+                        setCollapsedNodeIds([]);
+                        pushView({ level: 'GLOBAL_LINEAGE' });
+                      }}
+                      className={cn(
+                        "flex-1 flex items-center justify-center space-x-1.5 py-2 text-xs font-bold rounded-md transition-all cursor-pointer whitespace-nowrap",
+                        currentView.level === 'GLOBAL_LINEAGE'
+                          ? "bg-white text-slate-800 shadow-sm border border-slate-200/30 font-extrabold"
+                          : "text-slate-500 hover:text-slate-800"
+                      )}
+                    >
+                      <Columns3 size={13} className="text-indigo-600" />
+                      <span>Full System Detail</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        const rootCollapses = getAllCollapsibleIds();
+                        setCollapsedNodeIds(rootCollapses);
+                        pushView({ level: 'HIERARCHICAL_LINEAGE' });
+                      }}
+                      className={cn(
+                        "flex-1 flex items-center justify-center space-x-1.5 py-2 text-xs font-bold rounded-md transition-all cursor-pointer whitespace-nowrap",
+                        currentView.level === 'HIERARCHICAL_LINEAGE'
+                          ? "bg-white text-slate-800 shadow-sm border border-slate-200/30 font-extrabold"
+                          : "text-slate-500 hover:text-slate-800"
+                      )}
+                    >
+                      <GitBranch size={13} className="text-emerald-600" />
+                      <span>Interactive Hierarchy</span>
+                    </button>
+                  </div>
+                  <p className="text-[10.5px] text-slate-400 leading-relaxed font-semibold">
+                    {currentView.level === 'HIERARCHICAL_LINEAGE' ? (
+                      <span>
+                        Current Perspective: Interactive Hierarchy. Starting with <strong className="text-indigo-600">Orchestrator alone as root</strong>. Use the expand/collapse action buttons under individual cards on the main workspace canvas to unfold the workflow steps dynamically.
+                      </span>
+                    ) : (
+                      <span>
+                        Current Perspective: Full System Detail. Renders all workflows, systems, data storage nodes, and extraction layers fully unfolded in a single global map.
+                      </span>
+                    )}
+                  </p>
+                  
+                  {currentView.level === 'HIERARCHICAL_LINEAGE' && (
+                    <div className="flex items-center space-x-2.5 pt-2 border-t border-slate-200/60">
+                      <button
+                        onClick={() => {
+                          setCollapsedNodeIds(getAllCollapsibleIds());
+                        }}
+                        className="flex-1 py-1.5 px-3 bg-slate-100 hover:bg-slate-250 hover:text-slate-900 border border-slate-300 text-slate-700 font-bold text-[10px] rounded-lg transition-all cursor-pointer"
+                        title="Collapse all child nodes"
+                      >
+                        Collapse All Descendants
+                      </button>
+                      <button
+                        onClick={() => {
+                          setCollapsedNodeIds([]);
+                        }}
+                        className="flex-1 py-1.5 px-3 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-bold text-[10px] rounded-lg transition-all cursor-pointer"
+                        title="Expand all nodes to show full details"
+                      >
+                        Expand All Details
+                      </button>
+                    </div>
+                  )}
+                </div>
 
                 {/* Grid controls */}
                 <div className="grid grid-cols-2 gap-4">
