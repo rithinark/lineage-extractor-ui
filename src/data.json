@@ -1,0 +1,2567 @@
+{
+  "orchestrators": {
+    "airflow_orchestrator": {
+      "id": "airflow_orchestrator",
+      "name": "Airflow",
+      "scheduler": "Airflow",
+      "provenance": {
+        "source_location": "8a446aacc009:L1-1",
+        "symbol": "airflow",
+        "confidence": 0.8
+      }
+    }
+  },
+  "workflows": {
+    "customer_360_pipeline": {
+      "id": "customer_360_pipeline",
+      "name": "customer_360_pipeline",
+      "orchestrator_id": "airflow_orchestrator",
+      "trigger": "@daily",
+      "description": "Customer 360 Pipeline",
+      "depends_on_ids": [],
+      "provenance": {
+        "source_location": "8a446aacc009:L5-10",
+        "symbol": "customer_360_pipeline",
+        "confidence": 0.8
+      }
+    }
+  },
+  "execution_units": {
+    "ingest_customers": {
+      "id": "ingest_customers",
+      "name": "ingest_customers",
+      "workflow_id": "customer_360_pipeline",
+      "unit_type": "task",
+      "parallelism": "1",
+      "depends_on_ids": [],
+      "provenance": {
+        "source_location": "8a446aacc009:L12-15",
+        "symbol": "ingest_customers",
+        "confidence": 0.8
+      }
+    },
+    "customer_360": {
+      "id": "customer_360",
+      "name": "customer_360",
+      "workflow_id": "customer_360_pipeline",
+      "unit_type": "task",
+      "parallelism": "1",
+      "depends_on_ids": [
+        "ingest_customers"
+      ],
+      "provenance": {
+        "source_location": "8a446aacc009:L17-22",
+        "symbol": "customer_360",
+        "confidence": 0.8
+      }
+    }
+  },
+  "processes": {
+    "process_read_customers": {
+      "id": "process_read_customers",
+      "name": "read_raw_customers",
+      "execution_unit_id": "ingest_customers",
+      "process_type": "extract",
+      "semantic_logic": null,
+      "depends_on_ids": [],
+      "input_dataset_ids": [
+        "dataset_raw_customers"
+      ],
+      "output_dataset_ids": [
+        "virtual_raw_customers"
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L12-16",
+        "symbol": "spark.read.csv(S3_RAW_CUSTOMERS)",
+        "confidence": 1.0
+      }
+    },
+    "process_clean_customers": {
+      "id": "process_clean_customers",
+      "name": "clean_customers",
+      "execution_unit_id": "ingest_customers",
+      "process_type": "transform",
+      "semantic_logic": {
+        "semantic_operators": [
+          {
+            "operator": "FILTER",
+            "properties": {
+              "predicate": "col(\"customer_id\").isNotNull()"
+            }
+          }
+        ],
+        "semantic_intents": [
+          "Clean and cast customer fields",
+          "Remove records with null customer_id"
+        ],
+        "semantic_summary": null
+      },
+      "depends_on_ids": [
+        "process_read_customers"
+      ],
+      "input_dataset_ids": [
+        "virtual_raw_customers"
+      ],
+      "output_dataset_ids": [
+        "virtual_cleaned_customers"
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L18-23",
+        "symbol": "cleaned_customers",
+        "confidence": 1.0
+      }
+    },
+    "process_write_customers": {
+      "id": "process_write_customers",
+      "name": "write_staging_customers",
+      "execution_unit_id": "ingest_customers",
+      "process_type": "load",
+      "semantic_logic": null,
+      "depends_on_ids": [
+        "process_clean_customers"
+      ],
+      "input_dataset_ids": [
+        "virtual_cleaned_customers"
+      ],
+      "output_dataset_ids": [
+        "dataset_staging_customers"
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L26",
+        "symbol": "write_parquet(cleaned_customers, S3_STAGING_CUSTOMERS)",
+        "confidence": 1.0
+      }
+    },
+    "process_read_orders": {
+      "id": "process_read_orders",
+      "name": "read_raw_orders",
+      "execution_unit_id": "ingest_customers",
+      "process_type": "extract",
+      "semantic_logic": null,
+      "depends_on_ids": [],
+      "input_dataset_ids": [
+        "dataset_raw_orders"
+      ],
+      "output_dataset_ids": [
+        "virtual_raw_orders"
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L29-33",
+        "symbol": "spark.read.csv(S3_RAW_ORDERS)",
+        "confidence": 1.0
+      }
+    },
+    "process_clean_orders": {
+      "id": "process_clean_orders",
+      "name": "clean_orders",
+      "execution_unit_id": "ingest_customers",
+      "process_type": "transform",
+      "semantic_logic": {
+        "semantic_operators": [
+          {
+            "operator": "FILTER",
+            "properties": {
+              "predicate": "col(\"order_id\").isNotNull()"
+            }
+          }
+        ],
+        "semantic_intents": [
+          "Clean and cast order fields",
+          "Remove records with null order_id"
+        ],
+        "semantic_summary": null
+      },
+      "depends_on_ids": [
+        "process_read_orders"
+      ],
+      "input_dataset_ids": [
+        "virtual_raw_orders"
+      ],
+      "output_dataset_ids": [
+        "virtual_cleaned_orders"
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L35-41",
+        "symbol": "cleaned_orders",
+        "confidence": 1.0
+      }
+    },
+    "process_write_orders": {
+      "id": "process_write_orders",
+      "name": "write_staging_orders",
+      "execution_unit_id": "ingest_customers",
+      "process_type": "load",
+      "semantic_logic": null,
+      "depends_on_ids": [
+        "process_clean_orders"
+      ],
+      "input_dataset_ids": [
+        "virtual_cleaned_orders"
+      ],
+      "output_dataset_ids": [
+        "dataset_staging_orders"
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L44",
+        "symbol": "write_parquet(cleaned_orders, S3_STAGING_ORDERS)",
+        "confidence": 1.0
+      }
+    },
+    "process_load_customers": {
+      "id": "process_load_customers",
+      "name": "load_staging_customers",
+      "execution_unit_id": "customer_360",
+      "process_type": "extract",
+      "semantic_logic": null,
+      "depends_on_ids": [],
+      "input_dataset_ids": [
+        "dataset_staging_customers"
+      ],
+      "output_dataset_ids": [
+        "virtual_customers_df"
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L14",
+        "symbol": "read_parquet(spark, S3_STAGING_CUSTOMERS)",
+        "confidence": 1.0
+      }
+    },
+    "process_load_orders": {
+      "id": "process_load_orders",
+      "name": "load_staging_orders",
+      "execution_unit_id": "customer_360",
+      "process_type": "extract",
+      "semantic_logic": null,
+      "depends_on_ids": [],
+      "input_dataset_ids": [
+        "dataset_staging_orders"
+      ],
+      "output_dataset_ids": [
+        "virtual_orders_df"
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L15",
+        "symbol": "read_parquet(spark, S3_STAGING_ORDERS)",
+        "confidence": 1.0
+      }
+    },
+    "process_sql_agg": {
+      "id": "process_sql_agg",
+      "name": "aggregate_customer_orders",
+      "execution_unit_id": "customer_360",
+      "process_type": "transform",
+      "semantic_logic": {
+        "semantic_operators": [
+          {
+            "operator": "JOIN",
+            "properties": {
+              "type": "LEFT JOIN",
+              "condition": "c.customer_id = o.customer_id"
+            }
+          },
+          {
+            "operator": "GROUP BY",
+            "properties": {
+              "keys": [
+                "c.customer_id",
+                "c.email",
+                "c.phone"
+              ]
+            }
+          },
+          {
+            "operator": "AGGREGATION",
+            "properties": {
+              "functions": [
+                "COUNT(o.order_id)",
+                "SUM(o.amount)"
+              ]
+            }
+          }
+        ],
+        "semantic_intents": [
+          "Aggregate order counts and total spend per customer"
+        ],
+        "semantic_summary": "Joins customers and orders to calculate total_orders and total_spent per customer."
+      },
+      "depends_on_ids": [
+        "process_load_customers",
+        "process_load_orders"
+      ],
+      "input_dataset_ids": [
+        "virtual_customers_df",
+        "virtual_orders_df"
+      ],
+      "output_dataset_ids": [
+        "virtual_agg_customer_orders_df"
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L26",
+        "symbol": "spark.sql(query)",
+        "confidence": 1.0
+      }
+    },
+    "process_final_transform": {
+      "id": "process_final_transform",
+      "name": "apply_final_customer_360_logic",
+      "execution_unit_id": "customer_360",
+      "process_type": "transform",
+      "semantic_logic": null,
+      "depends_on_ids": [
+        "process_sql_agg"
+      ],
+      "input_dataset_ids": [
+        "virtual_agg_customer_orders_df"
+      ],
+      "output_dataset_ids": [
+        "virtual_final_customer_360_df"
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L29-40",
+        "symbol": "agg_df.select(...)",
+        "confidence": 1.0
+      }
+    },
+    "process_write_gold": {
+      "id": "process_write_gold",
+      "name": "write_gold_customer_360",
+      "execution_unit_id": "customer_360",
+      "process_type": "load",
+      "semantic_logic": null,
+      "depends_on_ids": [
+        "process_final_transform"
+      ],
+      "input_dataset_ids": [
+        "virtual_final_customer_360_df"
+      ],
+      "output_dataset_ids": [
+        "dataset_gold_customer_360"
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L43",
+        "symbol": "write_parquet(final_customer_360, S3_GOLD_CUSTOMER_360)",
+        "confidence": 1.0
+      }
+    },
+    "process_final_customer_360_transform": {
+      "id": "process_final_customer_360_transform",
+      "name": "final_customer_360_transform",
+      "execution_unit_id": "customer_360",
+      "process_type": "transform",
+      "semantic_logic": null,
+      "depends_on_ids": [],
+      "input_dataset_ids": [
+        "virtual_agg_customer_orders_df"
+      ],
+      "output_dataset_ids": [
+        "virtual_final_customer_360_df"
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L29-40",
+        "symbol": "final_customer_360 = agg_df.select(...)",
+        "confidence": 1.0
+      }
+    },
+    "process_aggregate_customers": {
+      "id": "process_aggregate_customers",
+      "name": "aggregate_customer_orders",
+      "execution_unit_id": "customer_360",
+      "process_type": "transform",
+      "semantic_logic": {
+        "semantic_operators": [
+          {
+            "operator": "JOIN",
+            "properties": {
+              "type": "LEFT JOIN",
+              "condition": "c.customer_id = o.customer_id"
+            }
+          },
+          {
+            "operator": "GROUP BY",
+            "properties": {
+              "keys": [
+                "c.customer_id",
+                "c.email",
+                "c.phone"
+              ]
+            }
+          },
+          {
+            "operator": "AGGREGATION",
+            "properties": {
+              "expressions": [
+                "COUNT(o.order_id)",
+                "SUM(o.amount)"
+              ]
+            }
+          }
+        ],
+        "semantic_intents": [
+          "Aggregate order counts and total spend per customer"
+        ],
+        "semantic_summary": "Joins staging customers and orders to calculate total_orders and total_spent per customer."
+      },
+      "depends_on_ids": [
+        "process_load_customers",
+        "process_load_orders"
+      ],
+      "input_dataset_ids": [
+        "virtual_customers_df",
+        "virtual_orders_df"
+      ],
+      "output_dataset_ids": [
+        "virtual_agg_customer_orders_df"
+      ],
+      "provenance": {
+        "source_location": "6827ffa88eb8:L17-27",
+        "symbol": "SQL_CUSTOMER_ORDERS_AGG",
+        "confidence": 0.8
+      }
+    },
+    "process_transform_final_customer_360": {
+      "id": "process_transform_final_customer_360",
+      "name": "transform_final_customer_360",
+      "execution_unit_id": "customer_360",
+      "process_type": "transform",
+      "semantic_logic": null,
+      "depends_on_ids": [
+        "process_aggregate_customers"
+      ],
+      "input_dataset_ids": [
+        "virtual_agg_customer_orders_df"
+      ],
+      "output_dataset_ids": [
+        "virtual_final_customer_360_df"
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L29-40",
+        "symbol": "final_customer_360 = agg_df.select(...)",
+        "confidence": 0.8
+      }
+    },
+    "process_write_gold_customer_360": {
+      "id": "process_write_gold_customer_360",
+      "name": "write_gold_customer_360",
+      "execution_unit_id": "customer_360",
+      "process_type": "load",
+      "semantic_logic": null,
+      "depends_on_ids": [
+        "process_transform_final_customer_360"
+      ],
+      "input_dataset_ids": [
+        "virtual_final_customer_360_df"
+      ],
+      "output_dataset_ids": [
+        "dataset_gold_customer_360"
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L43",
+        "symbol": "write_parquet(final_customer_360, S3_GOLD_CUSTOMER_360)",
+        "confidence": 0.8
+      }
+    }
+  },
+  "datasets": {
+    "dataset_raw_customers": {
+      "id": "dataset_raw_customers",
+      "name": "raw_customers",
+      "dataset_type": "raw",
+      "location": "s3://company-raw/customers/",
+      "schema_name": null,
+      "format": "csv",
+      "provenance": {
+        "source_location": "6827ffa88eb8:L4",
+        "symbol": "S3_RAW_CUSTOMERS",
+        "confidence": 1.0
+      }
+    },
+    "dataset_staging_customers": {
+      "id": "dataset_staging_customers",
+      "name": "staging_customers",
+      "dataset_type": "staging",
+      "location": "s3://company-staging/customers/",
+      "schema_name": null,
+      "format": "parquet",
+      "provenance": {
+        "source_location": "6827ffa88eb8:L7",
+        "symbol": "S3_STAGING_CUSTOMERS",
+        "confidence": 1.0
+      }
+    },
+    "dataset_raw_orders": {
+      "id": "dataset_raw_orders",
+      "name": "raw_orders",
+      "dataset_type": "raw",
+      "location": "s3://company-raw/orders/",
+      "schema_name": null,
+      "format": "csv",
+      "provenance": {
+        "source_location": "6827ffa88eb8:L5",
+        "symbol": "S3_RAW_ORDERS",
+        "confidence": 1.0
+      }
+    },
+    "dataset_staging_orders": {
+      "id": "dataset_staging_orders",
+      "name": "staging_orders",
+      "dataset_type": "staging",
+      "location": "s3://company-staging/orders/",
+      "schema_name": null,
+      "format": "parquet",
+      "provenance": {
+        "source_location": "6827ffa88eb8:L8",
+        "symbol": "S3_STAGING_ORDERS",
+        "confidence": 1.0
+      }
+    },
+    "virtual_raw_customers": {
+      "id": "virtual_raw_customers",
+      "name": "raw_customers_df",
+      "dataset_type": "virtual",
+      "location": null,
+      "schema_name": null,
+      "format": "dataframe",
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L12",
+        "symbol": "raw_customers",
+        "confidence": 1.0
+      }
+    },
+    "virtual_cleaned_customers": {
+      "id": "virtual_cleaned_customers",
+      "name": "cleaned_customers_df",
+      "dataset_type": "virtual",
+      "location": null,
+      "schema_name": null,
+      "format": "dataframe",
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L18",
+        "symbol": "cleaned_customers",
+        "confidence": 1.0
+      }
+    },
+    "virtual_raw_orders": {
+      "id": "virtual_raw_orders",
+      "name": "raw_orders_df",
+      "dataset_type": "virtual",
+      "location": null,
+      "schema_name": null,
+      "format": "dataframe",
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L29",
+        "symbol": "raw_orders",
+        "confidence": 1.0
+      }
+    },
+    "virtual_cleaned_orders": {
+      "id": "virtual_cleaned_orders",
+      "name": "cleaned_orders_df",
+      "dataset_type": "virtual",
+      "location": null,
+      "schema_name": null,
+      "format": "dataframe",
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L35",
+        "symbol": "cleaned_orders",
+        "confidence": 1.0
+      }
+    },
+    "dataset_gold_customer_360": {
+      "id": "dataset_gold_customer_360",
+      "name": "gold_customer_360",
+      "dataset_type": "gold",
+      "location": "s3://company-gold/customer_360/",
+      "schema_name": null,
+      "format": "parquet",
+      "provenance": {
+        "source_location": "6827ffa88eb8:L10",
+        "symbol": "S3_GOLD_CUSTOMER_360",
+        "confidence": 1.0
+      }
+    },
+    "virtual_customers_df": {
+      "id": "virtual_customers_df",
+      "name": "customers_df",
+      "dataset_type": "virtual",
+      "location": null,
+      "schema_name": null,
+      "format": "dataframe",
+      "provenance": {
+        "source_location": "d59457407c1d:L14",
+        "symbol": "customers",
+        "confidence": 1.0
+      }
+    },
+    "virtual_orders_df": {
+      "id": "virtual_orders_df",
+      "name": "orders_df",
+      "dataset_type": "virtual",
+      "location": null,
+      "schema_name": null,
+      "format": "dataframe",
+      "provenance": {
+        "source_location": "d59457407c1d:L15",
+        "symbol": "orders",
+        "confidence": 1.0
+      }
+    },
+    "virtual_agg_customer_orders_df": {
+      "id": "virtual_agg_customer_orders_df",
+      "name": "agg_customer_orders_df",
+      "dataset_type": "virtual",
+      "location": null,
+      "schema_name": null,
+      "format": "dataframe",
+      "provenance": {
+        "source_location": "d59457407c1d:L26",
+        "symbol": "agg_df",
+        "confidence": 1.0
+      }
+    },
+    "virtual_final_customer_360_df": {
+      "id": "virtual_final_customer_360_df",
+      "name": "final_customer_360_df",
+      "dataset_type": "virtual",
+      "location": null,
+      "schema_name": null,
+      "format": "dataframe",
+      "provenance": {
+        "source_location": "d59457407c1d:L29",
+        "symbol": "final_customer_360",
+        "confidence": 1.0
+      }
+    }
+  },
+  "columns": {
+    "col_raw_cust_id": {
+      "id": "col_raw_cust_id",
+      "name": "customer_id",
+      "dataset_id": "virtual_raw_customers",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": false,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L19",
+        "symbol": "customer_id",
+        "confidence": 1.0
+      }
+    },
+    "col_raw_cust_email": {
+      "id": "col_raw_cust_email",
+      "name": "email",
+      "dataset_id": "virtual_raw_customers",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": false,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L20",
+        "symbol": "email",
+        "confidence": 1.0
+      }
+    },
+    "col_raw_cust_phone": {
+      "id": "col_raw_cust_phone",
+      "name": "phone_number",
+      "dataset_id": "virtual_raw_customers",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": false,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L21",
+        "symbol": "phone_number",
+        "confidence": 1.0
+      }
+    },
+    "col_raw_cust_reg_date": {
+      "id": "col_raw_cust_reg_date",
+      "name": "registration_date",
+      "dataset_id": "virtual_raw_customers",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": false,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L22",
+        "symbol": "registration_date",
+        "confidence": 1.0
+      }
+    },
+    "col_clean_cust_id": {
+      "id": "col_clean_cust_id",
+      "name": "customer_id",
+      "dataset_id": "virtual_cleaned_customers",
+      "data_type": "string",
+      "nullable": false,
+      "description": null,
+      "is_derived": true,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L19",
+        "symbol": "customer_id",
+        "confidence": 1.0
+      }
+    },
+    "col_clean_cust_email": {
+      "id": "col_clean_cust_email",
+      "name": "email",
+      "dataset_id": "virtual_cleaned_customers",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": true,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L20",
+        "symbol": "email",
+        "confidence": 1.0
+      }
+    },
+    "col_clean_cust_phone": {
+      "id": "col_clean_cust_phone",
+      "name": "phone",
+      "dataset_id": "virtual_cleaned_customers",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": true,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L21",
+        "symbol": "phone",
+        "confidence": 1.0
+      }
+    },
+    "col_clean_cust_reg_date": {
+      "id": "col_clean_cust_reg_date",
+      "name": "registration_date",
+      "dataset_id": "virtual_cleaned_customers",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": false,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L22",
+        "symbol": "registration_date",
+        "confidence": 1.0
+      }
+    },
+    "col_raw_ord_id": {
+      "id": "col_raw_ord_id",
+      "name": "order_id",
+      "dataset_id": "virtual_raw_orders",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": false,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L36",
+        "symbol": "order_id",
+        "confidence": 1.0
+      }
+    },
+    "col_raw_ord_cust_id": {
+      "id": "col_raw_ord_cust_id",
+      "name": "customer_id",
+      "dataset_id": "virtual_raw_orders",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": false,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L37",
+        "symbol": "customer_id",
+        "confidence": 1.0
+      }
+    },
+    "col_raw_ord_amount": {
+      "id": "col_raw_ord_amount",
+      "name": "amount",
+      "dataset_id": "virtual_raw_orders",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": false,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L38",
+        "symbol": "amount",
+        "confidence": 1.0
+      }
+    },
+    "col_raw_ord_date": {
+      "id": "col_raw_ord_date",
+      "name": "order_date",
+      "dataset_id": "virtual_raw_orders",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": false,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L39",
+        "symbol": "order_date",
+        "confidence": 1.0
+      }
+    },
+    "col_raw_ord_status": {
+      "id": "col_raw_ord_status",
+      "name": "status",
+      "dataset_id": "virtual_raw_orders",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": false,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L40",
+        "symbol": "status",
+        "confidence": 1.0
+      }
+    },
+    "col_clean_ord_id": {
+      "id": "col_clean_ord_id",
+      "name": "order_id",
+      "dataset_id": "virtual_cleaned_orders",
+      "data_type": "string",
+      "nullable": false,
+      "description": null,
+      "is_derived": true,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L36",
+        "symbol": "order_id",
+        "confidence": 1.0
+      }
+    },
+    "col_clean_ord_cust_id": {
+      "id": "col_clean_ord_cust_id",
+      "name": "customer_id",
+      "dataset_id": "virtual_cleaned_orders",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": true,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L37",
+        "symbol": "customer_id",
+        "confidence": 1.0
+      }
+    },
+    "col_clean_ord_amount": {
+      "id": "col_clean_ord_amount",
+      "name": "amount",
+      "dataset_id": "virtual_cleaned_orders",
+      "data_type": "double",
+      "nullable": true,
+      "description": null,
+      "is_derived": true,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L38",
+        "symbol": "amount",
+        "confidence": 1.0
+      }
+    },
+    "col_clean_ord_date": {
+      "id": "col_clean_ord_date",
+      "name": "order_date",
+      "dataset_id": "virtual_cleaned_orders",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": false,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L39",
+        "symbol": "order_date",
+        "confidence": 1.0
+      }
+    },
+    "col_clean_ord_status": {
+      "id": "col_clean_ord_status",
+      "name": "status",
+      "dataset_id": "virtual_cleaned_orders",
+      "data_type": "string",
+      "nullable": true,
+      "description": null,
+      "is_derived": false,
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L40",
+        "symbol": "status",
+        "confidence": 1.0
+      }
+    },
+    "col_agg_customer_id": {
+      "id": "col_agg_customer_id",
+      "name": "customer_id",
+      "dataset_id": "virtual_agg_customer_orders_df",
+      "data_type": "string",
+      "nullable": false,
+      "description": "Customer identifier from the aggregation step",
+      "is_derived": false,
+      "provenance": {
+        "source_location": "6827ffa88eb8:L19",
+        "symbol": "c.customer_id",
+        "confidence": 1.0
+      }
+    },
+    "col_agg_email": {
+      "id": "col_agg_email",
+      "name": "email",
+      "dataset_id": "virtual_agg_customer_orders_df",
+      "data_type": "string",
+      "nullable": true,
+      "description": "Customer email from the aggregation step",
+      "is_derived": false,
+      "provenance": {
+        "source_location": "6827ffa88eb8:L20",
+        "symbol": "c.email",
+        "confidence": 1.0
+      }
+    },
+    "col_agg_phone": {
+      "id": "col_agg_phone",
+      "name": "phone",
+      "dataset_id": "virtual_agg_customer_orders_df",
+      "data_type": "string",
+      "nullable": true,
+      "description": "Customer phone from the aggregation step",
+      "is_derived": false,
+      "provenance": {
+        "source_location": "6827ffa88eb8:L21",
+        "symbol": "c.phone",
+        "confidence": 1.0
+      }
+    },
+    "col_agg_total_orders": {
+      "id": "col_agg_total_orders",
+      "name": "total_orders",
+      "dataset_id": "virtual_agg_customer_orders_df",
+      "data_type": "long",
+      "nullable": true,
+      "description": "Count of orders per customer",
+      "is_derived": true,
+      "provenance": {
+        "source_location": "6827ffa88eb8:L22",
+        "symbol": "COUNT(o.order_id)",
+        "confidence": 1.0
+      }
+    },
+    "col_agg_total_spent": {
+      "id": "col_agg_total_spent",
+      "name": "total_spent",
+      "dataset_id": "virtual_agg_customer_orders_df",
+      "data_type": "double",
+      "nullable": true,
+      "description": "Sum of order amounts per customer",
+      "is_derived": true,
+      "provenance": {
+        "source_location": "6827ffa88eb8:L23",
+        "symbol": "SUM(o.amount)",
+        "confidence": 1.0
+      }
+    },
+    "col_final_customer_id": {
+      "id": "col_final_customer_id",
+      "name": "customer_id",
+      "dataset_id": "virtual_final_customer_360_df",
+      "data_type": "string",
+      "nullable": false,
+      "description": "Final customer identifier",
+      "is_derived": false,
+      "provenance": {
+        "source_location": "d59457407c1d:L30",
+        "symbol": "col(\"customer_id\")",
+        "confidence": 1.0
+      }
+    },
+    "col_final_email": {
+      "id": "col_final_email",
+      "name": "email",
+      "dataset_id": "virtual_final_customer_360_df",
+      "data_type": "string",
+      "nullable": true,
+      "description": "Final customer email",
+      "is_derived": false,
+      "provenance": {
+        "source_location": "d59457407c1d:L31",
+        "symbol": "col(\"email\")",
+        "confidence": 1.0
+      }
+    },
+    "col_final_phone": {
+      "id": "col_final_phone",
+      "name": "phone",
+      "dataset_id": "virtual_final_customer_360_df",
+      "data_type": "string",
+      "nullable": true,
+      "description": "Final customer phone",
+      "is_derived": false,
+      "provenance": {
+        "source_location": "d59457407c1d:L32",
+        "symbol": "col(\"phone\")",
+        "confidence": 1.0
+      }
+    },
+    "col_final_total_orders": {
+      "id": "col_final_total_orders",
+      "name": "total_orders",
+      "dataset_id": "virtual_final_customer_360_df",
+      "data_type": "long",
+      "nullable": false,
+      "description": "Final total orders, coalesced to 0",
+      "is_derived": true,
+      "provenance": {
+        "source_location": "d59457407c1d:L33",
+        "symbol": "coalesce(col(\"total_orders\"), lit(0))",
+        "confidence": 1.0
+      }
+    },
+    "col_final_total_spent": {
+      "id": "col_final_total_spent",
+      "name": "total_spent",
+      "dataset_id": "virtual_final_customer_360_df",
+      "data_type": "double",
+      "nullable": false,
+      "description": "Final total spent, coalesced to 0.0",
+      "is_derived": true,
+      "provenance": {
+        "source_location": "d59457407c1d:L34",
+        "symbol": "coalesce(col(\"total_spent\"), lit(0.0))",
+        "confidence": 1.0
+      }
+    },
+    "col_final_loyalty_tier": {
+      "id": "col_final_loyalty_tier",
+      "name": "loyalty_tier",
+      "dataset_id": "virtual_final_customer_360_df",
+      "data_type": "string",
+      "nullable": false,
+      "description": "Customer loyalty tier based on total spending",
+      "is_derived": true,
+      "provenance": {
+        "source_location": "d59457407c1d:L36-39",
+        "symbol": "when(col(\"total_spent\") >= 5000.0, lit(\"PLATINUM\"))...",
+        "confidence": 1.0
+      }
+    }
+  },
+  "transformations": {
+    "trans_cust_id": {
+      "id": "trans_cust_id",
+      "name": "cast_customer_id",
+      "process_id": "process_clean_customers",
+      "expression": "col(\"customer_id\").cast(\"string\")",
+      "transformation_type": "cast",
+      "input_column_ids": [
+        "col_raw_cust_id"
+      ],
+      "output_column_id": "col_clean_cust_id",
+      "line_range": [
+        19,
+        19
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L19",
+        "symbol": "col(\"customer_id\").cast(\"string\")",
+        "confidence": 1.0
+      }
+    },
+    "trans_cust_email": {
+      "id": "trans_cust_email",
+      "name": "clean_email",
+      "process_id": "process_clean_customers",
+      "expression": "lower(trim(col(\"email\")))",
+      "transformation_type": "scalar_function",
+      "input_column_ids": [
+        "col_raw_cust_email"
+      ],
+      "output_column_id": "col_clean_cust_email",
+      "line_range": [
+        20,
+        20
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L20",
+        "symbol": "lower(trim(col(\"email\")))",
+        "confidence": 1.0
+      }
+    },
+    "trans_cust_phone": {
+      "id": "trans_cust_phone",
+      "name": "trim_phone",
+      "process_id": "process_clean_customers",
+      "expression": "trim(col(\"phone_number\"))",
+      "transformation_type": "scalar_function",
+      "input_column_ids": [
+        "col_raw_cust_phone"
+      ],
+      "output_column_id": "col_clean_cust_phone",
+      "line_range": [
+        21,
+        21
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L21",
+        "symbol": "trim(col(\"phone_number\"))",
+        "confidence": 1.0
+      }
+    },
+    "trans_cust_reg_date": {
+      "id": "trans_cust_reg_date",
+      "name": "project_reg_date",
+      "process_id": "process_clean_customers",
+      "expression": "col(\"registration_date\")",
+      "transformation_type": "projection",
+      "input_column_ids": [
+        "col_raw_cust_reg_date"
+      ],
+      "output_column_id": "col_clean_cust_reg_date",
+      "line_range": [
+        22,
+        22
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L22",
+        "symbol": "col(\"registration_date\")",
+        "confidence": 1.0
+      }
+    },
+    "trans_ord_id": {
+      "id": "trans_ord_id",
+      "name": "cast_order_id",
+      "process_id": "process_clean_orders",
+      "expression": "col(\"order_id\").cast(\"string\")",
+      "transformation_type": "cast",
+      "input_column_ids": [
+        "col_raw_ord_id"
+      ],
+      "output_column_id": "col_clean_ord_id",
+      "line_range": [
+        36,
+        36
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L36",
+        "symbol": "col(\"order_id\").cast(\"string\")",
+        "confidence": 1.0
+      }
+    },
+    "trans_ord_cust_id": {
+      "id": "trans_ord_cust_id",
+      "name": "cast_ord_cust_id",
+      "process_id": "process_clean_orders",
+      "expression": "col(\"customer_id\").cast(\"string\")",
+      "transformation_type": "cast",
+      "input_column_ids": [
+        "col_raw_ord_cust_id"
+      ],
+      "output_column_id": "col_clean_ord_cust_id",
+      "line_range": [
+        37,
+        37
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L37",
+        "symbol": "col(\"customer_id\").cast(\"string\")",
+        "confidence": 1.0
+      }
+    },
+    "trans_ord_amount": {
+      "id": "trans_ord_amount",
+      "name": "clean_amount",
+      "process_id": "process_clean_orders",
+      "expression": "coalesce(col(\"amount\").cast(\"double\"), lit(0.0))",
+      "transformation_type": "scalar_function",
+      "input_column_ids": [
+        "col_raw_ord_amount"
+      ],
+      "output_column_id": "col_clean_ord_amount",
+      "line_range": [
+        38,
+        38
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L38",
+        "symbol": "coalesce(col(\"amount\").cast(\"double\"), lit(0.0))",
+        "confidence": 1.0
+      }
+    },
+    "trans_ord_date": {
+      "id": "trans_ord_date",
+      "name": "project_ord_date",
+      "process_id": "process_clean_orders",
+      "expression": "col(\"order_date\")",
+      "transformation_type": "projection",
+      "input_column_ids": [
+        "col_raw_ord_date"
+      ],
+      "output_column_id": "col_clean_ord_date",
+      "line_range": [
+        39,
+        39
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L39",
+        "symbol": "col(\"order_date\")",
+        "confidence": 1.0
+      }
+    },
+    "trans_ord_status": {
+      "id": "trans_ord_status",
+      "name": "project_ord_status",
+      "process_id": "process_clean_orders",
+      "expression": "col(\"status\")",
+      "transformation_type": "projection",
+      "input_column_ids": [
+        "col_raw_ord_status"
+      ],
+      "output_column_id": "col_clean_ord_status",
+      "line_range": [
+        40,
+        40
+      ],
+      "provenance": {
+        "source_location": "9b98d64ce2bc:L40",
+        "symbol": "col(\"status\")",
+        "confidence": 1.0
+      }
+    },
+    "trans_customer_id": {
+      "id": "trans_customer_id",
+      "name": "proj_customer_id",
+      "process_id": "process_final_customer_360_transform",
+      "expression": "col(\"customer_id\")",
+      "transformation_type": "projection",
+      "input_column_ids": [
+        "col_agg_customer_id"
+      ],
+      "output_column_id": "col_final_customer_id",
+      "line_range": [
+        30,
+        30
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L30",
+        "symbol": "col(\"customer_id\")",
+        "confidence": 1.0
+      }
+    },
+    "trans_email": {
+      "id": "trans_email",
+      "name": "proj_email",
+      "process_id": "process_final_customer_360_transform",
+      "expression": "col(\"email\")",
+      "transformation_type": "projection",
+      "input_column_ids": [
+        "col_agg_email"
+      ],
+      "output_column_id": "col_final_email",
+      "line_range": [
+        31,
+        31
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L31",
+        "symbol": "col(\"email\")",
+        "confidence": 1.0
+      }
+    },
+    "trans_phone": {
+      "id": "trans_phone",
+      "name": "proj_phone",
+      "process_id": "process_final_customer_360_transform",
+      "expression": "col(\"phone\")",
+      "transformation_type": "projection",
+      "input_column_ids": [
+        "col_agg_phone"
+      ],
+      "output_column_id": "col_final_phone",
+      "line_range": [
+        32,
+        32
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L32",
+        "symbol": "col(\"phone\")",
+        "confidence": 1.0
+      }
+    },
+    "trans_total_orders": {
+      "id": "trans_total_orders",
+      "name": "coalesce_total_orders",
+      "process_id": "process_final_customer_360_transform",
+      "expression": "coalesce(col(\"total_orders\"), lit(0))",
+      "transformation_type": "coalesce",
+      "input_column_ids": [
+        "col_agg_total_orders"
+      ],
+      "output_column_id": "col_final_total_orders",
+      "line_range": [
+        33,
+        33
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L33",
+        "symbol": "coalesce(col(\"total_orders\"), lit(0))",
+        "confidence": 1.0
+      }
+    },
+    "trans_total_spent": {
+      "id": "trans_total_spent",
+      "name": "coalesce_total_spent",
+      "process_id": "process_final_customer_360_transform",
+      "expression": "coalesce(col(\"total_spent\"), lit(0.0))",
+      "transformation_type": "coalesce",
+      "input_column_ids": [
+        "col_agg_total_spent"
+      ],
+      "output_column_id": "col_final_total_spent",
+      "line_range": [
+        34,
+        34
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L34",
+        "symbol": "coalesce(col(\"total_spent\"), lit(0.0))",
+        "confidence": 1.0
+      }
+    },
+    "trans_loyalty_tier": {
+      "id": "trans_loyalty_tier",
+      "name": "calc_loyalty_tier",
+      "process_id": "process_final_customer_360_transform",
+      "expression": "when(col(\"total_spent\") >= 5000.0, lit(\"PLATINUM\")).when(col(\"total_spent\") >= 1000.0, lit(\"GOLD\")).when(col(\"total_spent\") >= 250.0, lit(\"SILVER\")).otherwise(lit(\"BRONZE\"))",
+      "transformation_type": "conditional",
+      "input_column_ids": [
+        "col_agg_total_spent"
+      ],
+      "output_column_id": "col_final_loyalty_tier",
+      "line_range": [
+        36,
+        39
+      ],
+      "provenance": {
+        "source_location": "d59457407c1d:L36-39",
+        "symbol": "when(col(\"total_spent\") >= 5000.0, lit(\"PLATINUM\"))...",
+        "confidence": 1.0
+      }
+    }
+  },
+  "relationships": [
+    {
+      "id": "airflow_orchestrator__HAS_WORKFLOW__customer_360_pipeline",
+      "source_id": "airflow_orchestrator",
+      "source_type": "orchestrator",
+      "target_id": "customer_360_pipeline",
+      "target_type": "workflow",
+      "relation_type": "HAS_WORKFLOW",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "customer_360_pipeline__HAS_EXECUTION_UNIT__ingest_customers",
+      "source_id": "customer_360_pipeline",
+      "source_type": "workflow",
+      "target_id": "ingest_customers",
+      "target_type": "execution_unit",
+      "relation_type": "HAS_EXECUTION_UNIT",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "customer_360_pipeline__HAS_EXECUTION_UNIT__customer_360",
+      "source_id": "customer_360_pipeline",
+      "source_type": "workflow",
+      "target_id": "customer_360",
+      "target_type": "execution_unit",
+      "relation_type": "HAS_EXECUTION_UNIT",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "customer_360__DEPENDS_ON__ingest_customers",
+      "source_id": "customer_360",
+      "source_type": "execution_unit",
+      "target_id": "ingest_customers",
+      "target_type": "execution_unit",
+      "relation_type": "DEPENDS_ON",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "ingest_customers__HAS_PROCESS__process_read_customers",
+      "source_id": "ingest_customers",
+      "source_type": "execution_unit",
+      "target_id": "process_read_customers",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_read_customers__READS__dataset_raw_customers",
+      "source_id": "process_read_customers",
+      "source_type": "process",
+      "target_id": "dataset_raw_customers",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_read_customers__WRITES__virtual_raw_customers",
+      "source_id": "process_read_customers",
+      "source_type": "process",
+      "target_id": "virtual_raw_customers",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "ingest_customers__HAS_PROCESS__process_clean_customers",
+      "source_id": "ingest_customers",
+      "source_type": "execution_unit",
+      "target_id": "process_clean_customers",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_customers__READS__virtual_raw_customers",
+      "source_id": "process_clean_customers",
+      "source_type": "process",
+      "target_id": "virtual_raw_customers",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_customers__WRITES__virtual_cleaned_customers",
+      "source_id": "process_clean_customers",
+      "source_type": "process",
+      "target_id": "virtual_cleaned_customers",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "ingest_customers__HAS_PROCESS__process_write_customers",
+      "source_id": "ingest_customers",
+      "source_type": "execution_unit",
+      "target_id": "process_write_customers",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_write_customers__READS__virtual_cleaned_customers",
+      "source_id": "process_write_customers",
+      "source_type": "process",
+      "target_id": "virtual_cleaned_customers",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_write_customers__WRITES__dataset_staging_customers",
+      "source_id": "process_write_customers",
+      "source_type": "process",
+      "target_id": "dataset_staging_customers",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "ingest_customers__HAS_PROCESS__process_read_orders",
+      "source_id": "ingest_customers",
+      "source_type": "execution_unit",
+      "target_id": "process_read_orders",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_read_orders__READS__dataset_raw_orders",
+      "source_id": "process_read_orders",
+      "source_type": "process",
+      "target_id": "dataset_raw_orders",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_read_orders__WRITES__virtual_raw_orders",
+      "source_id": "process_read_orders",
+      "source_type": "process",
+      "target_id": "virtual_raw_orders",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "ingest_customers__HAS_PROCESS__process_clean_orders",
+      "source_id": "ingest_customers",
+      "source_type": "execution_unit",
+      "target_id": "process_clean_orders",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_orders__READS__virtual_raw_orders",
+      "source_id": "process_clean_orders",
+      "source_type": "process",
+      "target_id": "virtual_raw_orders",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_orders__WRITES__virtual_cleaned_orders",
+      "source_id": "process_clean_orders",
+      "source_type": "process",
+      "target_id": "virtual_cleaned_orders",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "ingest_customers__HAS_PROCESS__process_write_orders",
+      "source_id": "ingest_customers",
+      "source_type": "execution_unit",
+      "target_id": "process_write_orders",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_write_orders__READS__virtual_cleaned_orders",
+      "source_id": "process_write_orders",
+      "source_type": "process",
+      "target_id": "virtual_cleaned_orders",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_write_orders__WRITES__dataset_staging_orders",
+      "source_id": "process_write_orders",
+      "source_type": "process",
+      "target_id": "dataset_staging_orders",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_customers__HAS_TRANSFORMATION__trans_cust_id",
+      "source_id": "process_clean_customers",
+      "source_type": "process",
+      "target_id": "trans_cust_id",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_raw_cust_id__USED_IN__trans_cust_id",
+      "source_id": "col_raw_cust_id",
+      "source_type": "column",
+      "target_id": "trans_cust_id",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_cust_id__PRODUCES__col_clean_cust_id",
+      "source_id": "trans_cust_id",
+      "source_type": "transformation",
+      "target_id": "col_clean_cust_id",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_customers__HAS_TRANSFORMATION__trans_cust_email",
+      "source_id": "process_clean_customers",
+      "source_type": "process",
+      "target_id": "trans_cust_email",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_raw_cust_email__USED_IN__trans_cust_email",
+      "source_id": "col_raw_cust_email",
+      "source_type": "column",
+      "target_id": "trans_cust_email",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_cust_email__PRODUCES__col_clean_cust_email",
+      "source_id": "trans_cust_email",
+      "source_type": "transformation",
+      "target_id": "col_clean_cust_email",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_customers__HAS_TRANSFORMATION__trans_cust_phone",
+      "source_id": "process_clean_customers",
+      "source_type": "process",
+      "target_id": "trans_cust_phone",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_raw_cust_phone__USED_IN__trans_cust_phone",
+      "source_id": "col_raw_cust_phone",
+      "source_type": "column",
+      "target_id": "trans_cust_phone",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_cust_phone__PRODUCES__col_clean_cust_phone",
+      "source_id": "trans_cust_phone",
+      "source_type": "transformation",
+      "target_id": "col_clean_cust_phone",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_customers__HAS_TRANSFORMATION__trans_cust_reg_date",
+      "source_id": "process_clean_customers",
+      "source_type": "process",
+      "target_id": "trans_cust_reg_date",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_raw_cust_reg_date__USED_IN__trans_cust_reg_date",
+      "source_id": "col_raw_cust_reg_date",
+      "source_type": "column",
+      "target_id": "trans_cust_reg_date",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_cust_reg_date__PRODUCES__col_clean_cust_reg_date",
+      "source_id": "trans_cust_reg_date",
+      "source_type": "transformation",
+      "target_id": "col_clean_cust_reg_date",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_orders__HAS_TRANSFORMATION__trans_ord_id",
+      "source_id": "process_clean_orders",
+      "source_type": "process",
+      "target_id": "trans_ord_id",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_raw_ord_id__USED_IN__trans_ord_id",
+      "source_id": "col_raw_ord_id",
+      "source_type": "column",
+      "target_id": "trans_ord_id",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_ord_id__PRODUCES__col_clean_ord_id",
+      "source_id": "trans_ord_id",
+      "source_type": "transformation",
+      "target_id": "col_clean_ord_id",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_orders__HAS_TRANSFORMATION__trans_ord_cust_id",
+      "source_id": "process_clean_orders",
+      "source_type": "process",
+      "target_id": "trans_ord_cust_id",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_raw_ord_cust_id__USED_IN__trans_ord_cust_id",
+      "source_id": "col_raw_ord_cust_id",
+      "source_type": "column",
+      "target_id": "trans_ord_cust_id",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_ord_cust_id__PRODUCES__col_clean_ord_cust_id",
+      "source_id": "trans_ord_cust_id",
+      "source_type": "transformation",
+      "target_id": "col_clean_ord_cust_id",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_orders__HAS_TRANSFORMATION__trans_ord_amount",
+      "source_id": "process_clean_orders",
+      "source_type": "process",
+      "target_id": "trans_ord_amount",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_raw_ord_amount__USED_IN__trans_ord_amount",
+      "source_id": "col_raw_ord_amount",
+      "source_type": "column",
+      "target_id": "trans_ord_amount",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_ord_amount__PRODUCES__col_clean_ord_amount",
+      "source_id": "trans_ord_amount",
+      "source_type": "transformation",
+      "target_id": "col_clean_ord_amount",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_orders__HAS_TRANSFORMATION__trans_ord_date",
+      "source_id": "process_clean_orders",
+      "source_type": "process",
+      "target_id": "trans_ord_date",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_raw_ord_date__USED_IN__trans_ord_date",
+      "source_id": "col_raw_ord_date",
+      "source_type": "column",
+      "target_id": "trans_ord_date",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_ord_date__PRODUCES__col_clean_ord_date",
+      "source_id": "trans_ord_date",
+      "source_type": "transformation",
+      "target_id": "col_clean_ord_date",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_orders__HAS_TRANSFORMATION__trans_ord_status",
+      "source_id": "process_clean_orders",
+      "source_type": "process",
+      "target_id": "trans_ord_status",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_raw_ord_status__USED_IN__trans_ord_status",
+      "source_id": "col_raw_ord_status",
+      "source_type": "column",
+      "target_id": "trans_ord_status",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_ord_status__PRODUCES__col_clean_ord_status",
+      "source_id": "trans_ord_status",
+      "source_type": "transformation",
+      "target_id": "col_clean_ord_status",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_customers__DEPENDS_ON__process_read_customers",
+      "source_id": "process_clean_customers",
+      "source_type": "process",
+      "target_id": "process_read_customers",
+      "target_type": "process",
+      "relation_type": "DEPENDS_ON",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_write_customers__DEPENDS_ON__process_clean_customers",
+      "source_id": "process_write_customers",
+      "source_type": "process",
+      "target_id": "process_clean_customers",
+      "target_type": "process",
+      "relation_type": "DEPENDS_ON",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_clean_orders__DEPENDS_ON__process_read_orders",
+      "source_id": "process_clean_orders",
+      "source_type": "process",
+      "target_id": "process_read_orders",
+      "target_type": "process",
+      "relation_type": "DEPENDS_ON",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_write_orders__DEPENDS_ON__process_clean_orders",
+      "source_id": "process_write_orders",
+      "source_type": "process",
+      "target_id": "process_clean_orders",
+      "target_type": "process",
+      "relation_type": "DEPENDS_ON",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "customer_360__HAS_PROCESS__process_load_customers",
+      "source_id": "customer_360",
+      "source_type": "execution_unit",
+      "target_id": "process_load_customers",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_load_customers__READS__dataset_staging_customers",
+      "source_id": "process_load_customers",
+      "source_type": "process",
+      "target_id": "dataset_staging_customers",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_load_customers__WRITES__virtual_customers_df",
+      "source_id": "process_load_customers",
+      "source_type": "process",
+      "target_id": "virtual_customers_df",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "customer_360__HAS_PROCESS__process_load_orders",
+      "source_id": "customer_360",
+      "source_type": "execution_unit",
+      "target_id": "process_load_orders",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_load_orders__READS__dataset_staging_orders",
+      "source_id": "process_load_orders",
+      "source_type": "process",
+      "target_id": "dataset_staging_orders",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_load_orders__WRITES__virtual_orders_df",
+      "source_id": "process_load_orders",
+      "source_type": "process",
+      "target_id": "virtual_orders_df",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "customer_360__HAS_PROCESS__process_sql_agg",
+      "source_id": "customer_360",
+      "source_type": "execution_unit",
+      "target_id": "process_sql_agg",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_sql_agg__DEPENDS_ON__process_load_customers",
+      "source_id": "process_sql_agg",
+      "source_type": "process",
+      "target_id": "process_load_customers",
+      "target_type": "process",
+      "relation_type": "DEPENDS_ON",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_sql_agg__DEPENDS_ON__process_load_orders",
+      "source_id": "process_sql_agg",
+      "source_type": "process",
+      "target_id": "process_load_orders",
+      "target_type": "process",
+      "relation_type": "DEPENDS_ON",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_sql_agg__READS__virtual_customers_df",
+      "source_id": "process_sql_agg",
+      "source_type": "process",
+      "target_id": "virtual_customers_df",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_sql_agg__READS__virtual_orders_df",
+      "source_id": "process_sql_agg",
+      "source_type": "process",
+      "target_id": "virtual_orders_df",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_sql_agg__WRITES__virtual_agg_customer_orders_df",
+      "source_id": "process_sql_agg",
+      "source_type": "process",
+      "target_id": "virtual_agg_customer_orders_df",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "customer_360__HAS_PROCESS__process_final_transform",
+      "source_id": "customer_360",
+      "source_type": "execution_unit",
+      "target_id": "process_final_transform",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_final_transform__DEPENDS_ON__process_sql_agg",
+      "source_id": "process_final_transform",
+      "source_type": "process",
+      "target_id": "process_sql_agg",
+      "target_type": "process",
+      "relation_type": "DEPENDS_ON",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_final_transform__READS__virtual_agg_customer_orders_df",
+      "source_id": "process_final_transform",
+      "source_type": "process",
+      "target_id": "virtual_agg_customer_orders_df",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_final_transform__WRITES__virtual_final_customer_360_df",
+      "source_id": "process_final_transform",
+      "source_type": "process",
+      "target_id": "virtual_final_customer_360_df",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "customer_360__HAS_PROCESS__process_write_gold",
+      "source_id": "customer_360",
+      "source_type": "execution_unit",
+      "target_id": "process_write_gold",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_write_gold__DEPENDS_ON__process_final_transform",
+      "source_id": "process_write_gold",
+      "source_type": "process",
+      "target_id": "process_final_transform",
+      "target_type": "process",
+      "relation_type": "DEPENDS_ON",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_write_gold__READS__virtual_final_customer_360_df",
+      "source_id": "process_write_gold",
+      "source_type": "process",
+      "target_id": "virtual_final_customer_360_df",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_write_gold__WRITES__dataset_gold_customer_360",
+      "source_id": "process_write_gold",
+      "source_type": "process",
+      "target_id": "dataset_gold_customer_360",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "customer_360__HAS_PROCESS__process_final_customer_360_transform",
+      "source_id": "customer_360",
+      "source_type": "execution_unit",
+      "target_id": "process_final_customer_360_transform",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_final_customer_360_transform__READS__virtual_agg_customer_orders_df",
+      "source_id": "process_final_customer_360_transform",
+      "source_type": "process",
+      "target_id": "virtual_agg_customer_orders_df",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_final_customer_360_transform__WRITES__virtual_final_customer_360_df",
+      "source_id": "process_final_customer_360_transform",
+      "source_type": "process",
+      "target_id": "virtual_final_customer_360_df",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_final_customer_360_transform__HAS_TRANSFORMATION__trans_customer_id",
+      "source_id": "process_final_customer_360_transform",
+      "source_type": "process",
+      "target_id": "trans_customer_id",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_agg_customer_id__USED_IN__trans_customer_id",
+      "source_id": "col_agg_customer_id",
+      "source_type": "column",
+      "target_id": "trans_customer_id",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_customer_id__PRODUCES__col_final_customer_id",
+      "source_id": "trans_customer_id",
+      "source_type": "transformation",
+      "target_id": "col_final_customer_id",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_final_customer_360_transform__HAS_TRANSFORMATION__trans_email",
+      "source_id": "process_final_customer_360_transform",
+      "source_type": "process",
+      "target_id": "trans_email",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_agg_email__USED_IN__trans_email",
+      "source_id": "col_agg_email",
+      "source_type": "column",
+      "target_id": "trans_email",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_email__PRODUCES__col_final_email",
+      "source_id": "trans_email",
+      "source_type": "transformation",
+      "target_id": "col_final_email",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_final_customer_360_transform__HAS_TRANSFORMATION__trans_phone",
+      "source_id": "process_final_customer_360_transform",
+      "source_type": "process",
+      "target_id": "trans_phone",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_agg_phone__USED_IN__trans_phone",
+      "source_id": "col_agg_phone",
+      "source_type": "column",
+      "target_id": "trans_phone",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_phone__PRODUCES__col_final_phone",
+      "source_id": "trans_phone",
+      "source_type": "transformation",
+      "target_id": "col_final_phone",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_final_customer_360_transform__HAS_TRANSFORMATION__trans_total_orders",
+      "source_id": "process_final_customer_360_transform",
+      "source_type": "process",
+      "target_id": "trans_total_orders",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_agg_total_orders__USED_IN__trans_total_orders",
+      "source_id": "col_agg_total_orders",
+      "source_type": "column",
+      "target_id": "trans_total_orders",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_total_orders__PRODUCES__col_final_total_orders",
+      "source_id": "trans_total_orders",
+      "source_type": "transformation",
+      "target_id": "col_final_total_orders",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_final_customer_360_transform__HAS_TRANSFORMATION__trans_total_spent",
+      "source_id": "process_final_customer_360_transform",
+      "source_type": "process",
+      "target_id": "trans_total_spent",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_agg_total_spent__USED_IN__trans_total_spent",
+      "source_id": "col_agg_total_spent",
+      "source_type": "column",
+      "target_id": "trans_total_spent",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_total_spent__PRODUCES__col_final_total_spent",
+      "source_id": "trans_total_spent",
+      "source_type": "transformation",
+      "target_id": "col_final_total_spent",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_final_customer_360_transform__HAS_TRANSFORMATION__trans_loyalty_tier",
+      "source_id": "process_final_customer_360_transform",
+      "source_type": "process",
+      "target_id": "trans_loyalty_tier",
+      "target_type": "transformation",
+      "relation_type": "HAS_TRANSFORMATION",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "col_agg_total_spent__USED_IN__trans_loyalty_tier",
+      "source_id": "col_agg_total_spent",
+      "source_type": "column",
+      "target_id": "trans_loyalty_tier",
+      "target_type": "transformation",
+      "relation_type": "USED_IN",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "trans_loyalty_tier__PRODUCES__col_final_loyalty_tier",
+      "source_id": "trans_loyalty_tier",
+      "source_type": "transformation",
+      "target_id": "col_final_loyalty_tier",
+      "target_type": "column",
+      "relation_type": "PRODUCES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "customer_360__HAS_PROCESS__process_aggregate_customers",
+      "source_id": "customer_360",
+      "source_type": "execution_unit",
+      "target_id": "process_aggregate_customers",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_aggregate_customers__DEPENDS_ON__process_load_customers",
+      "source_id": "process_aggregate_customers",
+      "source_type": "process",
+      "target_id": "process_load_customers",
+      "target_type": "process",
+      "relation_type": "DEPENDS_ON",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_aggregate_customers__DEPENDS_ON__process_load_orders",
+      "source_id": "process_aggregate_customers",
+      "source_type": "process",
+      "target_id": "process_load_orders",
+      "target_type": "process",
+      "relation_type": "DEPENDS_ON",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_aggregate_customers__READS__virtual_customers_df",
+      "source_id": "process_aggregate_customers",
+      "source_type": "process",
+      "target_id": "virtual_customers_df",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_aggregate_customers__READS__virtual_orders_df",
+      "source_id": "process_aggregate_customers",
+      "source_type": "process",
+      "target_id": "virtual_orders_df",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_aggregate_customers__WRITES__virtual_agg_customer_orders_df",
+      "source_id": "process_aggregate_customers",
+      "source_type": "process",
+      "target_id": "virtual_agg_customer_orders_df",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "customer_360__HAS_PROCESS__process_transform_final_customer_360",
+      "source_id": "customer_360",
+      "source_type": "execution_unit",
+      "target_id": "process_transform_final_customer_360",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_transform_final_customer_360__DEPENDS_ON__process_aggregate_customers",
+      "source_id": "process_transform_final_customer_360",
+      "source_type": "process",
+      "target_id": "process_aggregate_customers",
+      "target_type": "process",
+      "relation_type": "DEPENDS_ON",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_transform_final_customer_360__READS__virtual_agg_customer_orders_df",
+      "source_id": "process_transform_final_customer_360",
+      "source_type": "process",
+      "target_id": "virtual_agg_customer_orders_df",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_transform_final_customer_360__WRITES__virtual_final_customer_360_df",
+      "source_id": "process_transform_final_customer_360",
+      "source_type": "process",
+      "target_id": "virtual_final_customer_360_df",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "customer_360__HAS_PROCESS__process_write_gold_customer_360",
+      "source_id": "customer_360",
+      "source_type": "execution_unit",
+      "target_id": "process_write_gold_customer_360",
+      "target_type": "process",
+      "relation_type": "HAS_PROCESS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_write_gold_customer_360__DEPENDS_ON__process_transform_final_customer_360",
+      "source_id": "process_write_gold_customer_360",
+      "source_type": "process",
+      "target_id": "process_transform_final_customer_360",
+      "target_type": "process",
+      "relation_type": "DEPENDS_ON",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_write_gold_customer_360__READS__virtual_final_customer_360_df",
+      "source_id": "process_write_gold_customer_360",
+      "source_type": "process",
+      "target_id": "virtual_final_customer_360_df",
+      "target_type": "dataset",
+      "relation_type": "READS",
+      "confidence": 1.0,
+      "verified": false
+    },
+    {
+      "id": "process_write_gold_customer_360__WRITES__dataset_gold_customer_360",
+      "source_id": "process_write_gold_customer_360",
+      "source_type": "process",
+      "target_id": "dataset_gold_customer_360",
+      "target_type": "dataset",
+      "relation_type": "WRITES",
+      "confidence": 1.0,
+      "verified": false
+    }
+  ],
+  "extraction_queue": [],
+  "completed_tasks": [
+    {
+      "task_id": "seed_discovery_customer_360",
+      "priority": 50,
+      "entity_type": null,
+      "entity_id": null,
+      "artifact_anchor": "8a446aacc009",
+      "artifact_references": [
+        "8a446aacc009:L1-22"
+      ],
+      "artifact_content": [
+        {
+          "artifact_reference": "8a446aacc009:L1-22",
+          "content": " 1 | from airflow import DAG\n 2 | from airflow.utils.dates import days_ago\n 3 | from airflow.providers.amazon.aws.operators.glue import GlueJobOperator\n 4 | \n 5 | with DAG(\n 6 |     dag_id=\"customer_360_pipeline\",\n 7 |     start_date=days_ago(1),\n 8 |     schedule_interval=\"@daily\",\n 9 |     catchup=False,\n10 | ) as dag:\n11 | \n12 |     ingest_customers = GlueJobOperator(\n13 |         task_id=\"ingest_customers\",\n14 |         job_name=\"ingest_customers_job\",\n15 |     )\n16 | \n17 |     customer_360 = GlueJobOperator(\n18 |         task_id=\"customer_360\",\n19 |         job_name=\"customer_360_job\",\n20 |     )\n21 | \n22 |     ingest_customers >> customer_360"
+        }
+      ],
+      "instruction": "Analyze 'customer_360_pipeline.py' to identify the Airflow DAG, its tasks, and the Glue jobs it triggers. Map the high-level workflow and register the ExecutionUnits.",
+      "phase": "discovery",
+      "depends_on": [],
+      "extraction_ready": false,
+      "extraction_done": true,
+      "conclusion": "Auto-completed: all checklist items were marked completed or failed.",
+      "todos": [
+        {
+          "todo_id": "85c8a2f4",
+          "description": "Extract Airflow Orchestrator, Workflow (customer_360_pipeline), and ExecutionUnits (ingest_customers, customer_360) including their dependencies from customer_360_pipeline.py",
+          "status": "completed",
+          "comment": null
+        }
+      ]
+    },
+    {
+      "task_id": "enqueue_ingest_customers_extraction",
+      "priority": 50,
+      "entity_type": null,
+      "entity_id": null,
+      "artifact_anchor": "9b98d64ce2bc",
+      "artifact_references": [
+        "9b98d64ce2bc:L10-44",
+        "6827ffa88eb8:L1-27",
+        "e2c403a779f4:L1-7"
+      ],
+      "artifact_content": [
+        {
+          "artifact_reference": "9b98d64ce2bc:L10-44",
+          "content": "10 | def main(spark):\n11 |     # Action 1: Ingest and clean raw customer records\n12 |     raw_customers = (\n13 |         spark.read\n14 |         .option(\"header\", True)\n15 |         .csv(S3_RAW_CUSTOMERS)\n16 |     )\n17 |     \n18 |     cleaned_customers = raw_customers.select(\n19 |         col(\"customer_id\").cast(\"string\").alias(\"customer_id\"),\n20 |         lower(trim(col(\"email\"))).alias(\"email\"),\n21 |         trim(col(\"phone_number\")).alias(\"phone\"),\n22 |         col(\"registration_date\").alias(\"registration_date\")\n23 |     ).filter(col(\"customer_id\").isNotNull())\n24 | \n25 |     # Write cleaned customer profiles to staging parquet\n26 |     write_parquet(cleaned_customers, S3_STAGING_CUSTOMERS)\n27 | \n28 |     # Action 2: Ingest and clean raw order records\n29 |     raw_orders = (\n30 |         spark.read\n31 |         .option(\"header\", True)\n32 |         .csv(S3_RAW_ORDERS)\n33 |     )\n34 | \n35 |     cleaned_orders = raw_orders.select(\n36 |         col(\"order_id\").cast(\"string\").alias(\"order_id\"),\n37 |         col(\"customer_id\").cast(\"string\").alias(\"customer_id\"),\n38 |         coalesce(col(\"amount\").cast(\"double\"), lit(0.0)).alias(\"amount\"),\n39 |         col(\"order_date\").alias(\"order_date\"),\n40 |         col(\"status\").alias(\"status\")\n41 |     ).filter(col(\"order_id\").isNotNull())\n42 | \n43 |     # Write cleaned orders to staging parquet\n44 |     write_parquet(cleaned_orders, S3_STAGING_ORDERS)"
+        },
+        {
+          "artifact_reference": "6827ffa88eb8:L1-27",
+          "content": " 1 | # Parameter and Properties Configuration for Customer 360 Pipeline\n 2 | \n 3 | # Input / Output S3 Paths\n 4 | S3_RAW_CUSTOMERS = \"s3://company-raw/customers/\"\n 5 | S3_RAW_ORDERS = \"s3://company-raw/orders/\"\n 6 | \n 7 | S3_STAGING_CUSTOMERS = \"s3://company-staging/customers/\"\n 8 | S3_STAGING_ORDERS = \"s3://company-staging/orders/\"\n 9 | \n10 | S3_GOLD_CUSTOMER_360 = \"s3://company-gold/customer_360/\"\n11 | \n12 | # Table Names for Spark Temp Views\n13 | VIEW_CUSTOMERS = \"customers_temp\"\n14 | VIEW_ORDERS = \"orders_temp\"\n15 | \n16 | # SQL Queries\n17 | SQL_CUSTOMER_ORDERS_AGG = \"\"\"\n18 | SELECT \n19 |     c.customer_id,\n20 |     c.email,\n21 |     c.phone,\n22 |     COUNT(o.order_id) AS total_orders,\n23 |     SUM(o.amount) AS total_spent\n24 | FROM {customers_view} c\n25 | LEFT JOIN {orders_view} o ON c.customer_id = o.customer_id\n26 | GROUP BY c.customer_id, c.email, c.phone\n27 | \"\"\""
+        },
+        {
+          "artifact_reference": "e2c403a779f4:L1-7",
+          "content": "1 | from pyspark.sql import DataFrame\n2 | \n3 | def read_parquet(spark, path: str):\n4 |     return spark.read.parquet(path)\n5 | \n6 | def write_parquet(df: DataFrame, path: str):\n7 |     df.write.mode(\"overwrite\").parquet(path)"
+        }
+      ],
+      "instruction": "Extract the Process and Transformation details from 'ingest_customers.py'. Use 'config.py' and 'io.py' to resolve any dynamic paths, table names, or shared utility functions.",
+      "phase": "deep_extraction",
+      "depends_on": [],
+      "extraction_ready": false,
+      "extraction_done": true,
+      "conclusion": "Auto-completed: all checklist items were marked completed or failed.",
+      "todos": [
+        {
+          "todo_id": "30da090b",
+          "description": "Extract processes, datasets, and column-level transformations for customer and order ingestion from ingest_customers.py",
+          "status": "completed",
+          "comment": null
+        },
+        {
+          "todo_id": "b925b018",
+          "description": "Perform self-validation and wire missing links for the ingest_customers extraction",
+          "status": "completed",
+          "comment": null
+        }
+      ]
+    },
+    {
+      "task_id": "enqueue_customer_360_extraction",
+      "priority": 50,
+      "entity_type": null,
+      "entity_id": null,
+      "artifact_anchor": "d59457407c1d",
+      "artifact_references": [
+        "d59457407c1d:L12-43",
+        "6827ffa88eb8:L1-27",
+        "e2c403a779f4:L1-7"
+      ],
+      "artifact_content": [
+        {
+          "artifact_reference": "d59457407c1d:L12-43",
+          "content": "12 | def main(spark):\n13 |     # Action 1: Load staging datasets\n14 |     customers = read_parquet(spark, S3_STAGING_CUSTOMERS)\n15 |     orders = read_parquet(spark, S3_STAGING_ORDERS)\n16 | \n17 |     # Action 2: Register Spark SQL temporary views using configured names\n18 |     customers.createOrReplaceTempView(VIEW_CUSTOMERS)\n19 |     orders.createOrReplaceTempView(VIEW_ORDERS)\n20 | \n21 |     # Action 3: Format and execute the parameterized SQL query from parameters file\n22 |     query = SQL_CUSTOMER_ORDERS_AGG.format(\n23 |         customers_view=VIEW_CUSTOMERS,\n24 |         orders_view=VIEW_ORDERS\n25 |     )\n26 |     agg_df = spark.sql(query)\n27 | \n28 |     # Action 4: Apply additional column-level transformations on SQL output\n29 |     final_customer_360 = agg_df.select(\n30 |         col(\"customer_id\"),\n31 |         col(\"email\"),\n32 |         col(\"phone\"),\n33 |         coalesce(col(\"total_orders\"), lit(0)).alias(\"total_orders\"),\n34 |         coalesce(col(\"total_spent\"), lit(0.0)).alias(\"total_spent\"),\n35 |         # Classify customers into loyalty tiers based on lifetime spending\n36 |         when(col(\"total_spent\") >= 5000.0, lit(\"PLATINUM\"))\n37 |         .when(col(\"total_spent\") >= 1000.0, lit(\"GOLD\"))\n38 |         .when(col(\"total_spent\") >= 250.0, lit(\"SILVER\"))\n39 |         .otherwise(lit(\"BRONZE\")).alias(\"loyalty_tier\")\n40 |     )\n41 | \n42 |     # Action 5: Save processed Gold customer profile data\n43 |     write_parquet(final_customer_360, S3_GOLD_CUSTOMER_360)"
+        },
+        {
+          "artifact_reference": "6827ffa88eb8:L1-27",
+          "content": " 1 | # Parameter and Properties Configuration for Customer 360 Pipeline\n 2 | \n 3 | # Input / Output S3 Paths\n 4 | S3_RAW_CUSTOMERS = \"s3://company-raw/customers/\"\n 5 | S3_RAW_ORDERS = \"s3://company-raw/orders/\"\n 6 | \n 7 | S3_STAGING_CUSTOMERS = \"s3://company-staging/customers/\"\n 8 | S3_STAGING_ORDERS = \"s3://company-staging/orders/\"\n 9 | \n10 | S3_GOLD_CUSTOMER_360 = \"s3://company-gold/customer_360/\"\n11 | \n12 | # Table Names for Spark Temp Views\n13 | VIEW_CUSTOMERS = \"customers_temp\"\n14 | VIEW_ORDERS = \"orders_temp\"\n15 | \n16 | # SQL Queries\n17 | SQL_CUSTOMER_ORDERS_AGG = \"\"\"\n18 | SELECT \n19 |     c.customer_id,\n20 |     c.email,\n21 |     c.phone,\n22 |     COUNT(o.order_id) AS total_orders,\n23 |     SUM(o.amount) AS total_spent\n24 | FROM {customers_view} c\n25 | LEFT JOIN {orders_view} o ON c.customer_id = o.customer_id\n26 | GROUP BY c.customer_id, c.email, c.phone\n27 | \"\"\""
+        },
+        {
+          "artifact_reference": "e2c403a779f4:L1-7",
+          "content": "1 | from pyspark.sql import DataFrame\n2 | \n3 | def read_parquet(spark, path: str):\n4 |     return spark.read.parquet(path)\n5 | \n6 | def write_parquet(df: DataFrame, path: str):\n7 |     df.write.mode(\"overwrite\").parquet(path)"
+        }
+      ],
+      "instruction": "Extract the Process and Transformation details from 'customer_360.py'. Use 'config.py' and 'io.py' to resolve any dynamic paths, table names, or shared utility functions.",
+      "phase": "deep_extraction",
+      "depends_on": [],
+      "extraction_ready": false,
+      "extraction_done": true,
+      "conclusion": "Auto-completed: all checklist items were marked completed or failed.",
+      "todos": [
+        {
+          "todo_id": "0f7562c8",
+          "description": "Extract table-level processes and datasets from 'customer_360.py', including reads from staging, the SQL aggregation process, and the final write to the gold dataset.",
+          "status": "completed",
+          "comment": null
+        },
+        {
+          "todo_id": "e6766fad",
+          "description": "Extract column-level transformations for the 'final_customer_360' dataset, specifically the coalesce logic for totals and the conditional logic for 'loyalty_tier'.",
+          "status": "completed",
+          "comment": null
+        },
+        {
+          "todo_id": "88e07dda",
+          "description": "Perform self-validation to ensure all process dependencies and dataset links are correctly wired between the staging and gold layers.",
+          "status": "completed",
+          "comment": null
+        }
+      ]
+    }
+  ],
+  "current_task": null,
+  "last_action_results": [
+    {
+      "action_id": "terminate_lineage_exploration",
+      "success": true,
+      "message": "Graceful workflow termination requested by Explorer: All available artifacts in the workspace (customer_360_pipeline.py, customer_360.py, ingest_customers.py, config.py, and io.py) have been fully explored and deep-extracted. The remaining unresolved dataset schemas and locations cannot be determined because no DDL files or external schema definitions are present in the AVAILABLE ARTIFACTS list. According to the termination guidelines, since the required implementation/schema files are missing from the workspace, the workflow should be gracefully terminated."
+    }
+  ],
+  "pending_actions": []
+}
