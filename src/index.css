@@ -1,0 +1,26 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+body {
+  font-family: 'Inter', sans-serif;
+  @apply bg-slate-50 text-slate-900;
+}
+
+/* Hardware accelerated transition animations for dynamic expand, collapse and filter layout transitions */
+.react-flow__node {
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease-out;
+  will-change: transform, opacity;
+}
+
+/* Disable transition styles while a node is actively being dragged to retain 120 FPS high-precision response */
+.react-flow__node.dragging, 
+.react-flow__node:active, 
+.react-flow__node[data-dragging="true"] {
+  transition: none !important;
+}
+
+/* Smooth reshaping behavior for edge paths connecting the responsive cards */
+.react-flow__edge-path {
+  transition: d 0.6s cubic-bezier(0.16, 1, 0.3, 1), stroke-dashoffset 0.4s ease;
+  will-change: d;
+}

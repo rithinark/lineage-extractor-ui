@@ -1,0 +1,1978 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "Lineage Creator API",
+        "description": "Two-phase ETL lineage extraction engine.\n\n**Phase 1** — `POST /api/sessions` (Discovery)\n\n**Phase 2** — `POST /api/orchestrators/{id}/workflows/{id}/extraction`",
+        "version": "2.0.0"
+    },
+    "paths": {
+        "/api/health": {
+            "get": {
+                "tags": [
+                    "Health & Metrics",
+                    "Health & Metrics"
+                ],
+                "summary": "Health / readiness probe",
+                "description": "Lightweight liveness probe.\n\nAttempts a minimal DB query to verify the SQLite connection is alive.\nReturns ``degraded`` if the query fails but the process is still up.\nUses ``core.settings`` to report the configured database path.",
+                "operationId": "health_api_health_get",
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HealthResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/metrics": {
+            "get": {
+                "tags": [
+                    "Health & Metrics",
+                    "Health & Metrics"
+                ],
+                "summary": "List phase execution metrics (default session)",
+                "description": "Return all phase metrics rows for the given **session_id**.\n\nEach row captures wall-clock duration, file counts, and byte sizes\nfor either a ``discovery`` or ``deep_extraction`` phase run.\nThese values can be used by the UI to estimate future run times\nvia a simple regression over (total_size_bytes, total_files).",
+                "operationId": "list_metrics_api_metrics_get",
+                "parameters": [
+                    {
+                        "name": "session_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "Session ID to filter metrics by.  Defaults to 'default'.",
+                            "default": "default",
+                            "title": "Session Id"
+                        },
+                        "description": "Session ID to filter metrics by.  Defaults to 'default'."
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PhaseMetricResponse"
+                                    },
+                                    "title": "Response List Metrics Api Metrics Get"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/metrics/{session_id}": {
+            "get": {
+                "tags": [
+                    "Health & Metrics",
+                    "Health & Metrics"
+                ],
+                "summary": "List phase execution metrics for a specific session",
+                "description": "Return all phase metrics rows scoped to the path-parameter **session_id**.\n\nUseful when multiple sessions are tracked in the same database.",
+                "operationId": "get_metrics_by_session_api_metrics__session_id__get",
+                "parameters": [
+                    {
+                        "name": "session_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Session Id"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PhaseMetricResponse"
+                                    },
+                                    "title": "Response Get Metrics By Session Api Metrics  Session Id  Get"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/sessions/{session_id}/status": {
+            "get": {
+                "tags": [
+                    "Health & Metrics",
+                    "Health & Metrics"
+                ],
+                "summary": "Get status and time estimates for an active session",
+                "description": "Returns the execution status, wall-clock time elapsed, and dynamic \nstatistical estimate of remaining duration for the active session.",
+                "operationId": "get_session_status_api_sessions__session_id__status_get",
+                "parameters": [
+                    {
+                        "name": "session_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Session Id"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/JobStatusResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Session metrics not found"
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/sessions/{session_id}/interrupt": {
+            "post": {
+                "tags": [
+                    "Health & Metrics",
+                    "Health & Metrics"
+                ],
+                "summary": "Interrupt a running job and roll back its changes",
+                "description": "Manually interrupts the currently running background job for the given session ID,\nsetting its state to 'failed' and rolling back all partial database changes immediately.",
+                "operationId": "interrupt_session_job_api_sessions__session_id__interrupt_post",
+                "parameters": [
+                    {
+                        "name": "session_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Session Id"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": true,
+                                    "title": "Response Interrupt Session Job Api Sessions  Session Id  Interrupt Post"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/sessions": {
+            "post": {
+                "tags": [
+                    "Discovery"
+                ],
+                "summary": "Start a discovery session",
+                "description": "**Phase 1 – Discovery.**\n\nScans the codebase at **directory_path**, indexes every file, then runs\nthe high-level agentic graph to discover:\n* Orchestrators (Airflow, Prefect, dbt, …)\n* Workflows / DAGs under each orchestrator\n\nOn completion a **checkpoint** is saved to the database so that\n`POST .../extraction` can resume from the correct state without\nre-running discovery.\n\n#### Field: `session_id`\nDefaults to `\"default\"`.  Pass a unique value if you want to track\nmultiple independent workspaces in the same database.",
+                "operationId": "create_discovery_session_api_sessions_post",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DiscoverRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DiscoverResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid or non-existent directory path"
+                    },
+                    "500": {
+                        "description": "Discovery graph execution failed"
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/sessions/async": {
+            "post": {
+                "tags": [
+                    "Discovery"
+                ],
+                "summary": "Submit an asynchronous discovery session job",
+                "description": "**Phase 1 – Asynchronous Discovery.**\n\nSubmits a background task to index workspace files and discover orchestrators\nand workflows. Returns immediately with the estimated execution time.",
+                "operationId": "create_discovery_session_async_api_sessions_async_post",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DiscoverRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "202": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AsyncJobSubmitResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid or non-existent directory path"
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/orchestrators": {
+            "get": {
+                "tags": [
+                    "Orchestrators & Workflows"
+                ],
+                "summary": "List all registered orchestrators",
+                "description": "Return all orchestrators discovered during the last discovery session.\n\nPass **q** to filter by id or name (case-insensitive substring match).",
+                "operationId": "list_orchestrators_api_orchestrators_get",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "Case-insensitive search string matched against id or name",
+                            "title": "Q"
+                        },
+                        "description": "Case-insensitive search string matched against id or name"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrchestratorListResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/orchestrators/{orchestrator_id}": {
+            "get": {
+                "tags": [
+                    "Orchestrators & Workflows"
+                ],
+                "summary": "Get a single orchestrator by ID",
+                "description": "Return a single orchestrator node by its exact **orchestrator_id**.",
+                "operationId": "get_orchestrator_api_orchestrators__orchestrator_id__get",
+                "parameters": [
+                    {
+                        "name": "orchestrator_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Orchestrator Id"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrchestratorNode"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Orchestrator not found"
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/orchestrators/{orchestrator_id}/workflows": {
+            "get": {
+                "tags": [
+                    "Orchestrators & Workflows"
+                ],
+                "summary": "List workflows under an orchestrator",
+                "description": "Return all workflows registered under the given **orchestrator_id**.\n\nPass **q** to filter by id, name, or description.",
+                "operationId": "list_workflows_api_orchestrators__orchestrator_id__workflows_get",
+                "parameters": [
+                    {
+                        "name": "orchestrator_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Orchestrator Id"
+                        }
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "Case-insensitive search matched against id, name, or description",
+                            "title": "Q"
+                        },
+                        "description": "Case-insensitive search matched against id, name, or description"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WorkflowListResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Orchestrator not found"
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/orchestrators/{orchestrator_id}/workflows/{workflow_id}": {
+            "get": {
+                "tags": [
+                    "Orchestrators & Workflows"
+                ],
+                "summary": "Get a single workflow by ID",
+                "description": "Return a single workflow node, validated against its parent orchestrator.",
+                "operationId": "get_workflow_api_orchestrators__orchestrator_id__workflows__workflow_id__get",
+                "parameters": [
+                    {
+                        "name": "orchestrator_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Orchestrator Id"
+                        }
+                    },
+                    {
+                        "name": "workflow_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Workflow Id"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WorkflowNode"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Orchestrator or workflow not found"
+                    },
+                    "400": {
+                        "description": "Workflow does not belong to the given orchestrator"
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/orchestrators/{orchestrator_id}/workflows/{workflow_id}/extraction": {
+            "post": {
+                "tags": [
+                    "Orchestrators & Workflows"
+                ],
+                "summary": "Trigger deep extraction for a discovered workflow",
+                "description": "**Phase 2 – Deep Extraction.**\n\nRestores the discovery checkpoint for *session_id*, filters the\nextraction queue to tasks belonging to *workflow_id*, runs the agentic\ndeep-extraction graph, and returns the complete lineage sub-graph once\nthe graph terminates.\n\n#### Prerequisites\n`POST /api/sessions` must have been called first for the same session\nso that a checkpoint and a discovery skeleton exist in the database.",
+                "operationId": "trigger_extraction_api_orchestrators__orchestrator_id__workflows__workflow_id__extraction_post",
+                "parameters": [
+                    {
+                        "name": "orchestrator_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Orchestrator Id"
+                        }
+                    },
+                    {
+                        "name": "workflow_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Workflow Id"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExtractionRequest",
+                                "default": {
+                                    "session_id": "default"
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExtractionResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "No discovery checkpoint found or no pending tasks"
+                    },
+                    "404": {
+                        "description": "Orchestrator or workflow not found"
+                    },
+                    "503": {
+                        "description": "Workspace unavailable — run discovery first"
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/orchestrators/{orchestrator_id}/workflows/{workflow_id}/extraction/async": {
+            "post": {
+                "tags": [
+                    "Orchestrators & Workflows"
+                ],
+                "summary": "Submit an asynchronous deep extraction job for a workflow",
+                "description": "**Phase 2 – Asynchronous Deep Extraction.**\n\nSubmits a background task to execute deep extraction on the targeted workflow.\nReturns immediately with the estimated execution time.",
+                "operationId": "trigger_extraction_async_api_orchestrators__orchestrator_id__workflows__workflow_id__extraction_async_post",
+                "parameters": [
+                    {
+                        "name": "orchestrator_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Orchestrator Id"
+                        }
+                    },
+                    {
+                        "name": "workflow_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Workflow Id"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExtractionRequest",
+                                "default": {
+                                    "session_id": "default"
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AsyncJobSubmitResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "No discovery checkpoint found or no pending tasks"
+                    },
+                    "404": {
+                        "description": "Orchestrator or workflow not found"
+                    },
+                    "503": {
+                        "description": "Workspace unavailable"
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/orchestrators/{orchestrator_id}/workflows/{workflow_id}/lineage": {
+            "get": {
+                "tags": [
+                    "Lineage"
+                ],
+                "summary": "Get full lineage graph for a workflow",
+                "description": "Return the complete closed lineage sub-graph for the specified\n**(orchestrator_id, workflow_id)** pair.\n\nThe response includes all entities extracted during the deep extraction\nphase: execution units, process groups, processes, datasets, columns,\ntransformations — and the directed edges connecting them.",
+                "operationId": "get_lineage_api_orchestrators__orchestrator_id__workflows__workflow_id__lineage_get",
+                "parameters": [
+                    {
+                        "name": "orchestrator_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Orchestrator Id"
+                        }
+                    },
+                    {
+                        "name": "workflow_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "title": "Workflow Id"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LineageResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Orchestrator or workflow not found"
+                    },
+                    "400": {
+                        "description": "Workflow does not belong to the given orchestrator"
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "AsyncJobSubmitResponse": {
+                "properties": {
+                    "session_id": {
+                        "type": "string",
+                        "title": "Session Id",
+                        "description": "The session identifier for this job run"
+                    },
+                    "status": {
+                        "type": "string",
+                        "const": "running",
+                        "title": "Status",
+                        "default": "running"
+                    },
+                    "estimated_duration_seconds": {
+                        "type": "number",
+                        "title": "Estimated Duration Seconds",
+                        "description": "Statistical estimate of total execution duration"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "session_id",
+                    "estimated_duration_seconds"
+                ],
+                "title": "AsyncJobSubmitResponse",
+                "description": "Response body returned when a background job is submitted asynchronously."
+            },
+            "ColumnNode": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "name": {
+                        "type": "string",
+                        "title": "Name"
+                    },
+                    "dataset_id": {
+                        "type": "string",
+                        "title": "Dataset Id"
+                    },
+                    "data_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Data Type"
+                    },
+                    "nullable": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Nullable"
+                    },
+                    "is_derived": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Is Derived",
+                        "default": false
+                    },
+                    "provenance": {
+                        "$ref": "#/components/schemas/ColumnProvenance"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "dataset_id",
+                    "provenance"
+                ],
+                "title": "ColumnNode"
+            },
+            "ColumnProvenance": {
+                "properties": {
+                    "source_location": {
+                        "type": "string",
+                        "title": "Source Location",
+                        "description": "exact file and line range where the column was found, e.g. filepath:L10-25"
+                    },
+                    "confidence": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Confidence",
+                        "description": "extraction confidence score",
+                        "default": 0.8
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "source_location"
+                ],
+                "title": "ColumnProvenance",
+                "description": "Grounded trace of where a column was extracted, without symbol."
+            },
+            "DatasetNode": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "name": {
+                        "type": "string",
+                        "title": "Name"
+                    },
+                    "dataset_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Dataset Type",
+                        "description": "table / file / api / stream / virtual / cte"
+                    },
+                    "location": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Location",
+                        "description": "path / uri / table name"
+                    },
+                    "schema_name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Schema Name"
+                    },
+                    "provenance": {
+                        "$ref": "#/components/schemas/Provenance"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "provenance"
+                ],
+                "title": "DatasetNode"
+            },
+            "DiscoverRequest": {
+                "properties": {
+                    "directory_path": {
+                        "type": "string",
+                        "title": "Directory Path",
+                        "description": "Absolute or relative path to the ETL codebase directory to scan.  The path is resolved to an absolute path and validated server-side.",
+                        "examples": [
+                            "/home/user/my-etl-pipeline",
+                            "./sandbox_dir"
+                        ]
+                    },
+                    "session_id": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "title": "Session Id",
+                        "description": "Identifier for this discovery session.  Used to key the checkpoint and metrics records.  Defaults to 'default' for single-user deployments.",
+                        "default": "default"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "directory_path"
+                ],
+                "title": "DiscoverRequest",
+                "description": "Request body for POST /api/sessions (discovery phase)."
+            },
+            "DiscoverResponse": {
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "const": "success",
+                        "title": "Status",
+                        "default": "success"
+                    },
+                    "session_id": {
+                        "type": "string",
+                        "title": "Session Id",
+                        "description": "Session identifier created/used by this run"
+                    },
+                    "orchestrators": {
+                        "items": {
+                            "$ref": "#/components/schemas/OrchestratorNode"
+                        },
+                        "type": "array",
+                        "title": "Orchestrators",
+                        "description": "High-level orchestrators discovered in the codebase"
+                    },
+                    "workflows": {
+                        "items": {
+                            "$ref": "#/components/schemas/WorkflowNode"
+                        },
+                        "type": "array",
+                        "title": "Workflows",
+                        "description": "Workflows discovered under those orchestrators"
+                    },
+                    "pending_deep_task_count": {
+                        "type": "integer",
+                        "title": "Pending Deep Task Count",
+                        "description": "Number of queued deep-extraction tasks awaiting POST .../extraction calls"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "session_id",
+                    "orchestrators",
+                    "workflows",
+                    "pending_deep_task_count"
+                ],
+                "title": "DiscoverResponse",
+                "description": "Response body for POST /api/sessions."
+            },
+            "ExecutionUnitNode": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "name": {
+                        "type": "string",
+                        "title": "Name"
+                    },
+                    "workflow_id": {
+                        "type": "string",
+                        "title": "Workflow Id"
+                    },
+                    "unit_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unit Type",
+                        "description": "task / job / step / stage - tracks the scheduling/execution grouping"
+                    },
+                    "parallelism": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Parallelism",
+                        "description": "Parallelism mode (e.g. sequential, parallel, partitioned)"
+                    },
+                    "depends_on_ids": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "title": "Depends On Ids",
+                        "description": "IDs of other Execution Units this job depends on"
+                    },
+                    "provenance": {
+                        "$ref": "#/components/schemas/Provenance"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "workflow_id",
+                    "provenance"
+                ],
+                "title": "ExecutionUnitNode"
+            },
+            "ExtractionRequest": {
+                "properties": {
+                    "session_id": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "title": "Session Id",
+                        "description": "Session ID that was returned by the discovery call.",
+                        "default": "default"
+                    },
+                    "recursion_limit": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "maximum": 500.0,
+                                "minimum": 10.0
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Recursion Limit",
+                        "description": "Override the LangGraph recursion limit for this extraction run.  Falls back to the value in core.settings (graph_recursion_limit)."
+                    }
+                },
+                "type": "object",
+                "title": "ExtractionRequest",
+                "description": "Optional request body for POST .../extraction (deep-extraction phase)."
+            },
+            "ExtractionResponse": {
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "const": "success",
+                        "title": "Status",
+                        "default": "success"
+                    },
+                    "session_id": {
+                        "type": "string",
+                        "title": "Session Id"
+                    },
+                    "workflow_id": {
+                        "type": "string",
+                        "title": "Workflow Id"
+                    },
+                    "lineage": {
+                        "$ref": "#/components/schemas/LineageResponse"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "session_id",
+                    "workflow_id",
+                    "lineage"
+                ],
+                "title": "ExtractionResponse",
+                "description": "Response body for POST .../extraction."
+            },
+            "HTTPValidationError": {
+                "properties": {
+                    "detail": {
+                        "items": {
+                            "$ref": "#/components/schemas/ValidationError"
+                        },
+                        "type": "array",
+                        "title": "Detail"
+                    }
+                },
+                "type": "object",
+                "title": "HTTPValidationError"
+            },
+            "HealthResponse": {
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "ok",
+                            "degraded"
+                        ],
+                        "title": "Status",
+                        "description": "Server health status"
+                    },
+                    "version": {
+                        "type": "string",
+                        "title": "Version",
+                        "description": "API version string"
+                    },
+                    "database": {
+                        "type": "string",
+                        "enum": [
+                            "connected",
+                            "error"
+                        ],
+                        "title": "Database",
+                        "description": "SQLite database connectivity status"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "status",
+                    "version",
+                    "database"
+                ],
+                "title": "HealthResponse",
+                "description": "Response body for GET /api/health."
+            },
+            "JobStatusResponse": {
+                "properties": {
+                    "session_id": {
+                        "type": "string",
+                        "title": "Session Id",
+                        "description": "The session identifier"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "running",
+                            "completed",
+                            "failed",
+                            "idle"
+                        ],
+                        "title": "Status",
+                        "description": "Active execution status"
+                    },
+                    "phase": {
+                        "type": "string",
+                        "enum": [
+                            "discovery",
+                            "deep_extraction",
+                            "idle"
+                        ],
+                        "title": "Phase",
+                        "description": "Active runtime execution phase"
+                    },
+                    "time_elapsed_seconds": {
+                        "type": "number",
+                        "title": "Time Elapsed Seconds",
+                        "description": "Total seconds elapsed since execution started",
+                        "default": 0.0
+                    },
+                    "estimated_remaining_seconds": {
+                        "type": "number",
+                        "title": "Estimated Remaining Seconds",
+                        "description": "Dynamic count of estimated seconds remaining",
+                        "default": 0.0
+                    },
+                    "workflow_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Workflow Id",
+                        "description": "Scoped workflow ID if running deep extraction"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "session_id",
+                    "status",
+                    "phase"
+                ],
+                "title": "JobStatusResponse",
+                "description": "Response body returned when polling the status of an execution session."
+            },
+            "LineageResponse": {
+                "properties": {
+                    "orchestrator": {
+                        "$ref": "#/components/schemas/OrchestratorNode"
+                    },
+                    "workflow": {
+                        "$ref": "#/components/schemas/WorkflowNode"
+                    },
+                    "execution_units": {
+                        "items": {
+                            "$ref": "#/components/schemas/ExecutionUnitNode"
+                        },
+                        "type": "array",
+                        "title": "Execution Units"
+                    },
+                    "process_groups": {
+                        "items": {
+                            "$ref": "#/components/schemas/ProcessGroupNode"
+                        },
+                        "type": "array",
+                        "title": "Process Groups"
+                    },
+                    "processes": {
+                        "items": {
+                            "$ref": "#/components/schemas/ProcessNode"
+                        },
+                        "type": "array",
+                        "title": "Processes"
+                    },
+                    "datasets": {
+                        "items": {
+                            "$ref": "#/components/schemas/DatasetNode"
+                        },
+                        "type": "array",
+                        "title": "Datasets"
+                    },
+                    "columns": {
+                        "items": {
+                            "$ref": "#/components/schemas/ColumnNode"
+                        },
+                        "type": "array",
+                        "title": "Columns"
+                    },
+                    "transformations": {
+                        "items": {
+                            "$ref": "#/components/schemas/TransformationNode"
+                        },
+                        "type": "array",
+                        "title": "Transformations"
+                    },
+                    "relationships": {
+                        "items": {
+                            "$ref": "#/components/schemas/Relationship"
+                        },
+                        "type": "array",
+                        "title": "Relationships"
+                    },
+                    "summary": {
+                        "$ref": "#/components/schemas/LineageSummary"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "orchestrator",
+                    "workflow",
+                    "execution_units",
+                    "process_groups",
+                    "processes",
+                    "datasets",
+                    "columns",
+                    "transformations",
+                    "relationships",
+                    "summary"
+                ],
+                "title": "LineageResponse",
+                "description": "Full closed-subgraph lineage response.\n\nContains all entities and relationships scoped to a single\n(orchestrator, workflow) pair, plus a ``summary`` with entity counts\nfor quick inspection without iterating the lists."
+            },
+            "LineageSummary": {
+                "properties": {
+                    "execution_unit_count": {
+                        "type": "integer",
+                        "title": "Execution Unit Count",
+                        "default": 0
+                    },
+                    "process_group_count": {
+                        "type": "integer",
+                        "title": "Process Group Count",
+                        "default": 0
+                    },
+                    "process_count": {
+                        "type": "integer",
+                        "title": "Process Count",
+                        "default": 0
+                    },
+                    "dataset_count": {
+                        "type": "integer",
+                        "title": "Dataset Count",
+                        "default": 0
+                    },
+                    "column_count": {
+                        "type": "integer",
+                        "title": "Column Count",
+                        "default": 0
+                    },
+                    "transformation_count": {
+                        "type": "integer",
+                        "title": "Transformation Count",
+                        "default": 0
+                    },
+                    "relationship_count": {
+                        "type": "integer",
+                        "title": "Relationship Count",
+                        "default": 0
+                    }
+                },
+                "type": "object",
+                "title": "LineageSummary",
+                "description": "Entity counts for the lineage subgraph — useful for quick dashboards."
+            },
+            "OrchestratorListResponse": {
+                "properties": {
+                    "total": {
+                        "type": "integer",
+                        "title": "Total",
+                        "description": "Total number of matching orchestrators"
+                    },
+                    "items": {
+                        "items": {
+                            "$ref": "#/components/schemas/OrchestratorNode"
+                        },
+                        "type": "array",
+                        "title": "Items"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "total",
+                    "items"
+                ],
+                "title": "OrchestratorListResponse",
+                "description": "Paginated list of orchestrators."
+            },
+            "OrchestratorNode": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "name": {
+                        "type": "string",
+                        "title": "Name"
+                    },
+                    "scheduler": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Scheduler",
+                        "description": "Scheduler type, e.g. airflow, cron, etc."
+                    },
+                    "provenance": {
+                        "$ref": "#/components/schemas/Provenance"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "provenance"
+                ],
+                "title": "OrchestratorNode"
+            },
+            "PhaseMetricResponse": {
+                "properties": {
+                    "session_id": {
+                        "type": "string",
+                        "title": "Session Id"
+                    },
+                    "phase": {
+                        "type": "string",
+                        "title": "Phase",
+                        "description": "'discovery' or 'deep_extraction'"
+                    },
+                    "workflow_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Workflow Id",
+                        "description": "Scoped workflow ID for deep_extraction phases"
+                    },
+                    "start_time": {
+                        "type": "string",
+                        "title": "Start Time",
+                        "description": "ISO-8601 UTC timestamp"
+                    },
+                    "end_time": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "End Time",
+                        "description": "ISO-8601 UTC timestamp"
+                    },
+                    "duration_seconds": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Duration Seconds",
+                        "description": "Wall-clock seconds for this phase"
+                    },
+                    "total_files": {
+                        "type": "integer",
+                        "title": "Total Files",
+                        "description": "Number of files targeted in this phase",
+                        "default": 0
+                    },
+                    "total_size_bytes": {
+                        "type": "integer",
+                        "title": "Total Size Bytes",
+                        "description": "Total byte size of targeted files",
+                        "default": 0
+                    },
+                    "status": {
+                        "type": "string",
+                        "title": "Status",
+                        "description": "'running', 'completed', or 'failed'"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "session_id",
+                    "phase",
+                    "start_time",
+                    "status"
+                ],
+                "title": "PhaseMetricResponse",
+                "description": "Single row from the ``phase_metrics`` table."
+            },
+            "ProcessGroupNode": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "name": {
+                        "type": "string",
+                        "title": "Name"
+                    },
+                    "execution_unit_id": {
+                        "type": "string",
+                        "title": "Execution Unit Id"
+                    },
+                    "description": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Description",
+                        "description": "Optional description of the process group (e.g. mapping or task group)"
+                    },
+                    "provenance": {
+                        "$ref": "#/components/schemas/Provenance"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "execution_unit_id",
+                    "provenance"
+                ],
+                "title": "ProcessGroupNode"
+            },
+            "ProcessNode": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "name": {
+                        "type": "string",
+                        "title": "Name"
+                    },
+                    "execution_unit_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Execution Unit Id",
+                        "description": "Optional ID of the parent ExecutionUnit container (secondary helper)"
+                    },
+                    "process_group_id": {
+                        "type": "string",
+                        "title": "Process Group Id",
+                        "description": "Required ID of the parent ProcessGroup container"
+                    },
+                    "process_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Process Type",
+                        "description": "extract / load / transform / validate. Strictly for semantic/non-column level logic and table-level read/writes."
+                    },
+                    "semantic_logic": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/SemanticLogic"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Captures table-level semantic operations like filters, joins, or aggregations."
+                    },
+                    "depends_on_ids": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "title": "Depends On Ids",
+                        "description": "IDs of other Processes this process depends on"
+                    },
+                    "input_dataset_ids": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "title": "Input Dataset Ids",
+                        "description": "IDs of Datasets read by this process"
+                    },
+                    "output_dataset_ids": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "title": "Output Dataset Ids",
+                        "description": "IDs of Datasets written by this process"
+                    },
+                    "provenance": {
+                        "$ref": "#/components/schemas/Provenance"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "process_group_id",
+                    "provenance"
+                ],
+                "title": "ProcessNode"
+            },
+            "Provenance": {
+                "properties": {
+                    "source_location": {
+                        "type": "string",
+                        "title": "Source Location",
+                        "description": "exact file and line range where the entity was found, e.g. filepath:L10-25"
+                    },
+                    "symbol": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Symbol",
+                        "description": "specific variable, table name, query, xpath or code symbol representing the entity"
+                    },
+                    "confidence": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Confidence",
+                        "description": "extraction confidence score",
+                        "default": 0.8
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "source_location"
+                ],
+                "title": "Provenance",
+                "description": "Grounded trace of where an entity was extracted."
+            },
+            "Relationship": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "source_id": {
+                        "type": "string",
+                        "title": "Source Id"
+                    },
+                    "source_type": {
+                        "type": "string",
+                        "enum": [
+                            "orchestrator",
+                            "workflow",
+                            "execution_unit",
+                            "process_group",
+                            "process",
+                            "dataset",
+                            "column",
+                            "transformation"
+                        ],
+                        "title": "Source Type"
+                    },
+                    "target_id": {
+                        "type": "string",
+                        "title": "Target Id"
+                    },
+                    "target_type": {
+                        "type": "string",
+                        "enum": [
+                            "orchestrator",
+                            "workflow",
+                            "execution_unit",
+                            "process_group",
+                            "process",
+                            "dataset",
+                            "column",
+                            "transformation"
+                        ],
+                        "title": "Target Type"
+                    },
+                    "relation_type": {
+                        "type": "string",
+                        "enum": [
+                            "HAS_WORKFLOW",
+                            "HAS_EXECUTION_UNIT",
+                            "HAS_PROCESS_GROUP",
+                            "HAS_PROCESS",
+                            "READS",
+                            "WRITES",
+                            "HAS_TRANSFORMATION",
+                            "PRODUCES",
+                            "USED_IN",
+                            "DEPENDS_ON"
+                        ],
+                        "title": "Relation Type"
+                    },
+                    "confidence": {
+                        "type": "number",
+                        "title": "Confidence"
+                    },
+                    "verified": {
+                        "type": "boolean",
+                        "title": "Verified"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "source_id",
+                    "source_type",
+                    "target_id",
+                    "target_type",
+                    "relation_type",
+                    "confidence",
+                    "verified"
+                ],
+                "title": "Relationship"
+            },
+            "SemanticLogic": {
+                "properties": {
+                    "semantic_operators": {
+                        "items": {
+                            "$ref": "#/components/schemas/SemanticOperator"
+                        },
+                        "type": "array",
+                        "title": "Semantic Operators",
+                        "description": "List of semantic operators"
+                    },
+                    "semantic_intents": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "title": "Semantic Intents",
+                        "description": "High level intents of the semantic logic"
+                    },
+                    "semantic_summary": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Semantic Summary",
+                        "description": "Summary of the semantic logic"
+                    }
+                },
+                "type": "object",
+                "title": "SemanticLogic"
+            },
+            "SemanticOperator": {
+                "properties": {
+                    "operator": {
+                        "type": "string",
+                        "title": "Operator",
+                        "description": "Operator name like FILTER, GROUP BY, JOIN TYPE, ORDER BY, QUALIFY, HAVING, etc."
+                    },
+                    "properties": {
+                        "additionalProperties": true,
+                        "type": "object",
+                        "title": "Properties",
+                        "description": "Properties which varies case to case (e.g. predicate for FILTER/JOIN, group by keys for GROUP BY)"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "operator"
+                ],
+                "title": "SemanticOperator"
+            },
+            "TransformationNode": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "name": {
+                        "type": "string",
+                        "title": "Name"
+                    },
+                    "process_id": {
+                        "type": "string",
+                        "title": "Process Id"
+                    },
+                    "expression": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Expression",
+                        "description": "Strictly for column-level expression logic like CASE WHEN, WINDOW function, AGG function etc."
+                    },
+                    "transformation_type": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Transformation Type"
+                    },
+                    "input_column_ids": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "title": "Input Column Ids"
+                    },
+                    "output_column_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Output Column Id",
+                        "description": "The single output column produced by this transformation"
+                    },
+                    "provenance": {
+                        "$ref": "#/components/schemas/Provenance"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "process_id",
+                    "transformation_type",
+                    "input_column_ids",
+                    "provenance"
+                ],
+                "title": "TransformationNode"
+            },
+            "ValidationError": {
+                "properties": {
+                    "loc": {
+                        "items": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "integer"
+                                }
+                            ]
+                        },
+                        "type": "array",
+                        "title": "Location"
+                    },
+                    "msg": {
+                        "type": "string",
+                        "title": "Message"
+                    },
+                    "type": {
+                        "type": "string",
+                        "title": "Error Type"
+                    },
+                    "input": {
+                        "title": "Input"
+                    },
+                    "ctx": {
+                        "type": "object",
+                        "title": "Context"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "loc",
+                    "msg",
+                    "type"
+                ],
+                "title": "ValidationError"
+            },
+            "WorkflowListResponse": {
+                "properties": {
+                    "total": {
+                        "type": "integer",
+                        "title": "Total",
+                        "description": "Total number of matching workflows"
+                    },
+                    "orchestrator_id": {
+                        "type": "string",
+                        "title": "Orchestrator Id"
+                    },
+                    "items": {
+                        "items": {
+                            "$ref": "#/components/schemas/WorkflowNode"
+                        },
+                        "type": "array",
+                        "title": "Items"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "total",
+                    "orchestrator_id",
+                    "items"
+                ],
+                "title": "WorkflowListResponse",
+                "description": "Paginated list of workflows scoped to an orchestrator."
+            },
+            "WorkflowNode": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "name": {
+                        "type": "string",
+                        "title": "Name"
+                    },
+                    "orchestrator_id": {
+                        "type": "string",
+                        "title": "Orchestrator Id"
+                    },
+                    "trigger": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Trigger",
+                        "description": "Trigger type: event or schedule"
+                    },
+                    "description": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Description"
+                    },
+                    "depends_on_ids": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "title": "Depends On Ids",
+                        "description": "IDs of other Workflows this workflow depends on"
+                    },
+                    "provenance": {
+                        "$ref": "#/components/schemas/Provenance"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "orchestrator_id",
+                    "provenance"
+                ],
+                "title": "WorkflowNode"
+            }
+        }
+    }
+}

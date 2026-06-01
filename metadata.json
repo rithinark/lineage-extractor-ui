@@ -1,0 +1,8 @@
+{
+  "name": "Remix: Remix: phase 3",
+  "description": "An interactive ETL lineage visualization workspace with topological alignment trackers and XML-to-PySpark semantic expression comparison audits.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
